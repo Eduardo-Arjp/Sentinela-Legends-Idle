@@ -1,0 +1,349 @@
+// Notas de item por campeão. Simula o conjunto de itens inteiro, trocando uma peça de cada vez.
+// Duas contas: "farm" (velocidade de limpar bandos comuns) e "poder" (dano + resistência, ajustada pelo Poder que o jogo mostra).
+const SENT_ITENS = (() => {
+  'use strict';
+  // multiplicadores da classe: habilidade, ataque básico, efeito de item
+  const CLS = { ahri: [2.2, .5, 1], 'aurelion-sol': [2.2, .5, 1], braum: [2.2, .5, 1], darius: [2.6, .5, .5], draven: [1, 1, 1], ezreal: [1, 1, 1], galio: [2.4, .5, 1], garen: [2.6, .5, .5], irelia: [2.6, .5, .5], katarina: [2.6, .5, .5], locke: [2, .5, 1], lulu: [2.2, .5, 1], lux: [2.2, .5, 1], singed: [2.4, .5, 1], sion: [2.4, .5, .5], twitch: [1, 1, 1], yasuo: [1, 1, 1], yone: [1, 1, 1], zeri: [1, 1, 1] };
+  const LONGE = new Set(['ahri', 'aurelion-sol', 'draven', 'ezreal', 'locke', 'lulu', 'lux', 'twitch', 'zeri']);
+  // por habilidade: dano fixo (tela do nível 100), AP, AD, AD de bônus, vida de bônus, alvos, recarga (-1 = a cada ataque, 0 = segue a velocidade de ataque)
+  const K = {
+    ahri: [[220, 1, 0, 0, 0, 3, 7], [300, 1.2, 0, 0, 0, 1.2, 6], [200, .85, 0, 0, 0, 1, 12], [1125, 3.15, 0, 0, 0, 1, 120]],
+    'aurelion-sol': [[131, .25, 0, 0, 0, 2.5, 1.75], [190, .65, 0, 0, 0, 3, 9], [540, 1, 0, 0, 0, 2.5, 6], [250, .7, 0, 0, 0, 4, 90]],
+    braum: [[210, 0, 0, 0, .025, 1, 6.5], [250, .6, 0, 0, 0, 4, 115]],
+    darius: [[33, 0, 0, .25, 0, 2.5, 1], [140, 0, 1.3, 0, 0, 2.5, 5.25], [0, 0, .55, 0, 0, 1, 5], [300, 0, 0, .9, 0, 1, 60]],
+    draven: [[55, 0, 0, 1.05, 0, 1, -1], [180, 0, 0, .5, 0, 3, 13], [480, 0, 0, 2.1, 0, 3, 90]],
+    ezreal: [[95, .4, 1.3, 0, 0, 1, 3], [245, 1, 0, 1.15, 0, 1, 6], [230, .75, 0, .6, 0, 1, 14], [300, 1.1, 0, 1, 0, 4, 95]],
+    galio: [[126, .4, 1, 0, 0, 3, 3], [325, .7, 0, 0, 0, 3, 8], [90, .6, 0, 0, 0, 3, 15], [164, .8, 0, 0, 0, 3, 8], [250, .7, 0, 0, 0, 4, 150]],
+    garen: [[120, 0, .5, 0, 0, 1, 8], [104, 0, 3.9, 0, 0, 3.5, 6.75], [400, 0, 0, 0, 0, 1, 100]],
+    irelia: [[150, 0, .8, 0, 0, 1, 1.6], [120, 1.5, 1.2, 0, 0, 2.5, 14], [190, 1, 0, 0, 0, 2.5, 11.5], [200, 1, 0, 0, 0, 3.5, 105]],
+    katarina: [[160, .7, 0, .6, 0, 3.5, 3.5], [185, .4, 0, 0, 0, 3, 6], [50, .25, .4, 0, 0, 1, 3], [570, 2.85, 0, 2.4, 0, 3, 40]],
+    locke: [[342, 1.9, 0, 0, 0, 3, 7], [170, .9, 0, 0, 0, 3, 6.5], [225, .6, 0, 0, 0, 3.5, 100]],
+    lulu: [[248, .75, 0, 0, 0, 2.5, 7], [190, .5, 0, 0, 0, 1, 8.5]],
+    lux: [[219, .35, 0, 0, 0, 1, 2.5], [200, .75, 0, 0, 0, 2, 10], [215, .8, 0, 0, 0, 3.5, 8.5], [400, 1.2, 0, 0, 0, 4, 50]],
+    singed: [[50, .425, 0, 0, 0, 3.5, 1], [200, .55, 0, 0, 0, 1, 8.5]],
+    sion: [[285, 0, 2.1, 0, 0, 3.5, 7], [140, .4, 0, 0, .1, 3, 12], [170, .55, 0, 0, 0, 1.5, 9], [300, 0, 0, .4, 0, 3.5, 100]],
+    twitch: [[55, .18, 0, 0, 0, 3, 1], [230, 2.1, 0, 2.1, 0, 4, 9]],
+    yasuo: [[95, 0, 1, 0, 0, 2, 0], [115, .6, 0, .2, 0, 1, 1.5], [350, 0, 0, 1.5, 0, 3, 50]],
+    yone: [[100, 0, 1.05, 0, 0, 2, 0], [260, 0, 0, 0, 0, 2.5, 8], [300, 0, .8, 0, 0, 1.5, 13], [400, 0, 0, .8, 0, 3.5, 100]],
+    zeri: [[34, 0, 1.08, 0, 0, 1.2, -1], [327, 1.1, 0, 0, 0, 1, 5], [150, .5, 1, 0, 0, 1.3, 9], [100, .6, 0, 0, 0, 1.3, 12], [250, 1.1, 0, .6, 0, 4.5, 75]]
+  };
+  const CONTATO = { braum: [80, 0], irelia: [67, 0], locke: [60, .15], lulu: [129, .15] };
+  /* Efeitos. Números da tela na faixa do item; a conta divide pela escala.
+     h: a cada ataque [fixo, AP, AD, vida máx. do alvo, alvos]   e: de tempos em tempos [fixo, AP, AD, vida máx. do alvo, alvos, segundos]
+     l: Lâmina Arcana [fixo, AP, AD base, vida do alvo]           q: queima por habilidade, por segundo [fixo, AP, vida do alvo, alvos]
+     m: dano a mais em tudo; mh: só habilidade; mc: só elite e chefe; x: atributos a mais; d: vida efetiva a mais (base); r: parte à distância
+     w: o porquê, em linguagem simples */
+  const F = {
+    'the-collector': { m: .05, w: 'Mata na hora monstro comum com pouca vida, e esse abate ainda rende 3% mais ouro.' },
+    'seraphs-embrace': { x: { AP: 22 }, w: 'Transforma mana em mais poder de habilidade.' },
+    'archangels-staff': { x: { AP: 8 }, w: 'Transforma mana em poder de habilidade e ainda evolui.' },
+    'demonic-embrace': { x: { APp: .06 }, w: 'Quanto mais ferido o campeão, mais forte ele bate.' },
+    'atmas-reckoning': { x: { crit: 5 }, w: 'A vida que ele dá também vira chance de crítico.' },
+    'navori-flickerblade': { x: { AH: 22 }, w: 'Cada ataque adianta a recarga das habilidades.' },
+    'zhonyas-hourglass': { d: 250, w: 'Salva da morte uma vez a cada 2 minutos.' },
+    'guardian-angel': { d: 300, w: 'Revive em vez de morrer, então a caçada não para.' },
+    'stormsurge': { mc: .05, w: 'Solta um raio forte em elite e chefe.' },
+    'winters-approach': { d: 75, w: 'A mana que ele junta vira vida.' },
+    'fimbulwinter': { d: 230, w: 'A mana vira vida e ainda dá escudo em luta com chefe.' },
+    'axiom-arc': { x: { AH: 5 }, w: 'Cada abate adianta a ultimate.' },
+    'immortal-shieldbow': { d: 250, w: 'Dá um escudo grande quando a vida fica baixa.' },
+    'maw-of-malmortius': { d: 150, w: 'Segura o dano mágico quando a vida fica baixa.' },
+    'steraks-gage': { x: { AD: 48 }, d: 100, w: 'Soma metade do ataque base como dano extra.' },
+    'warmogs-armor': { d: 120, w: 'É o item que mais dá vida.' },
+    'overlords-bloodmail': { x: { AD: 14 }, w: 'Transforma vida em dano de ataque.' },
+    'dusk-and-dawn': { l: [0, .1, .75, 0], w: 'Depois de cada habilidade, o próximo ataque bate bem mais forte.' },
+    'rod-of-ages': { x: { AP: 27, HP: 90 }, w: 'Fica mais forte a cada minuto de caçada, até 10 vezes. Combina com deixar rodando.' },
+    'void-staff': { m: .02, w: 'Ignora boa parte da resistência mágica dos monstros.' },
+    'bloodsong': { l: [0, 0, 1, 0], m: .04, w: 'Marca o alvo para ele levar mais dano.' },
+    'rapid-firecannon': { e: [74, 0, 0, 0, 1, 8], w: 'Aumenta o alcance e carrega golpes mais fortes.' },
+    'rabadons-deathcap': { x: { APp: .3 }, w: 'Aumenta todo o poder de habilidade em 30%, contando o dos outros itens.' },
+    'ionic-spark': { h: [138, 0, 0, 0, 4, .25], w: 'A cada 4 ataques solta um raio que pega até 4 monstros.' },
+    'rylais-crystal-scepter': { d: 60, w: 'As habilidades deixam os monstros lentos, então ele apanha menos.' },
+    'sundered-sky': { e: [0, 0, .8, 0, 1, 4], d: 80, w: 'O primeiro golpe em cada monstro é crítico garantido e cura.' },
+    'shadowflame': { m: .07, w: 'Bate 20% mais forte em monstro que já está ferido.' },
+    'stormrazor': { e: [184, 0, 0, 0, 1, 8], w: 'Carrega choques que somam dano no ataque.' },
+    'voltaic-cyclosword': { e: [0, 0, 0, .06, 1, 7], x: { LET: 6 }, w: 'Andar entre os bandos carrega um golpe bem forte.' },
+    'essence-reaver': { l: [25, 0, 1.25, 0], w: 'Depois de cada habilidade o próximo ataque bate mais forte e devolve mana.' },
+    'trinity-force': { l: [0, 0, 2, 0], w: 'Depois de cada habilidade o próximo ataque bate muito mais forte.' },
+    'lich-bane': { l: [0, .45, .75, 0], w: 'Depois de cada habilidade o próximo ataque bate muito mais forte.' },
+    'iceborn-gauntlet': { l: [0, 0, 1.5, 0], d: 60, w: 'Depois de cada habilidade o próximo ataque bate mais forte e deixa o grupo lento.' },
+    'divine-sunderer': { l: [0, 0, 1.8, .05], d: 100, w: 'Depois de cada habilidade o próximo ataque bate muito mais forte e cura.' },
+    'night-harvester': { e: [294, .4, 0, 0, 2.5, 7], w: 'Solta um dano extra alto em cada monstro novo, ótimo para limpar grupo.' },
+    'reapers-toll': { h: [0, 0, 0, .012, 1], x: { AS: 15 }, w: 'Cada ataque tira uma parte da vida máxima do monstro.' },
+    'madreds-bloodrazor': { h: [0, 0, 0, .04, 1], w: 'Cada ataque tira 4% da vida máxima do monstro.' },
+    'blade-of-the-ruined-king': { h: [0, 0, 0, .05, 1], w: 'Cada ataque tira uma fatia da vida atual do monstro.' },
+    'flesheater': { m: .06, w: 'Vai quebrando a defesa do monstro a cada golpe.' },
+    'actualizer': { mh: .1, x: { AH: 6 }, w: 'Gasta mana para as habilidades baterem mais e voltarem antes.' },
+    'heartsteel': { e: [180, 0, 0, .03, 1, 30], d: 150, mcSo: 1, w: 'Ganha vida para sempre na caçada a cada elite ou chefe.' },
+    'crown-of-the-shattered-queen': { d: 150, w: 'Segura quase todo o primeiro golpe de elite e chefe.' },
+    'anathemas-chains': { d: 120, w: 'Apanha 30% menos de um elite ou chefe.' },
+    'dead-mans-plate': { e: [44, 0, 1, 0, 1, 7], w: 'Andar entre os bandos carrega um golpe forte.' },
+    'protoplasm-harness': { d: 200, w: 'Cura bastante quando a vida fica baixa.' },
+    'duskblade-of-draktharr': { mc: .12, w: 'As habilidades batem mais forte em elite e chefe.' },
+    'riftmaker': { m: .07, w: 'O dano vai subindo enquanto a luta dura, e ainda cura.' },
+    'runecarver': { e: [110, .12, 0, 0, 1.5, 3], w: 'Lança projéteis sozinho enquanto ele luta.' },
+    'black-cleaver': { m: .07, w: 'Vai quebrando a armadura do monstro a cada golpe.' },
+    'deaths-dance': { d: 150, w: 'Divide o dano recebido, então ele aguenta mais.' },
+    'nashors-tooth': { h: [28, .15, 0, 0, 1], w: 'Cada ataque soma dano mágico que cresce com o poder de habilidade.' },
+    'unending-despair': { e: [30, 0, 0, 0, 4, 4], d: 100, w: 'Fere os monstros em volta e cura com isso.' },
+    'malady': { h: [17, .1, 0, 0, 1], m: .03, w: 'Cada ataque soma dano mágico e enfraquece a defesa do monstro.' },
+    'eclipse': { e: [0, 0, 0, .08, 1, 6], d: 80, mcSo: 1, w: 'Tira um pedaço da vida de elite e chefe e dá escudo.' },
+    'ludens-echo': { e: [138, .05, 0, 0, 5, 12], w: 'As habilidades soltam 6 ecos que acertam o grupo todo.' },
+    'sunfire-aegis': { e: [30, 0, 0, 0, 3, 1], w: 'Queima sem parar todos os monstros em volta.' },
+    'hollow-radiance': { e: [20, 0, 0, 0, 3, 1], w: 'Queima sem parar todos os monstros em volta.' },
+    'hemomancers-helm': { d: 200, w: 'Cura com o dano causado, então ele não precisa parar.' },
+    'atmas-impaler': { x: { AD: 28 }, w: 'Transforma vida em dano de ataque.' },
+    'shield-of-molten-stone': { d: 150, w: 'Multiplica a armadura e bloqueia ataques.' },
+    'cloak-of-starry-night': { d: 100, w: 'Segura muito dano mágico.' },
+    'sword-of-the-divine': { m: .06, w: 'Metade dos golpes vira crítico, e os críticos ficam mais fortes.' },
+    'hextech-rocketbelt': { e: [150, .15, 0, 0, 3, 50], w: 'Avança no bando soltando foguetes.' },
+    'statikk-shiv': { h: [100, 0, 0, 0, 5, .17], w: 'Solta raios que pulam por vários monstros, ótimo contra bandos.' },
+    'yun-tal-wildarrows': { x: { crit: 22 }, w: 'Cada ataque aumenta a chance de crítico até o fim da caçada.' },
+    'horizon-focus': { mh: .07, w: 'Bate 10% mais forte em alvo acertado de longe.' },
+    'endless-hunger': { x: { AH: 12 }, w: 'O dano de ataque também acelera as habilidades.' },
+    'force-of-entropy': { d: 40, w: 'Dá muita vida e habilidades mais rápidas.' },
+    'galeforce': { e: [645, 0, .5, 0, 1, 30], w: 'Dispara 3 mísseis fortes no monstro mais ferido.' },
+    'runaans-hurricane': { h: [0, 0, .6, 0, 1.7], longe: 1, w: 'Cada ataque dispara mais 2 flechas em outros monstros.' },
+    'prowlers-claw': { mc: .1, e: [0, 0, 0, .15, 1, 25], mcSo: 1, w: 'Salta em elite e chefe com um golpe forte.' },
+    'darksteel-talons': { h: [68, 0, 0, 0, 1], r: .5, w: 'Cada ataque soma dano que ignora a defesa.' },
+    'everfrost': { e: [332, .85, 0, 0, 3, 30], w: 'Congela e fere o grupo num cone a cada 30 segundos.' },
+    'umbral-glaive': { e: [82, 0, 0, 0, 1, 7], w: 'O primeiro ataque de cada luta dá dano que ignora a defesa.' },
+    'opportunity': { x: { LET: 5 }, w: 'Entra em cada bando furando mais a armadura.' },
+    'serpents-fang': { e: [0, 0, .6, 0, 1, 2.2], w: 'O primeiro golpe em cada monstro bate 60% mais, e no farm sempre tem monstro novo.' },
+    'infinity-edge': { x: { CD: 0 }, w: 'Deixa todos os críticos mais fortes.' },
+    'goredrinker': { e: [0, 0, 1.4, 0, 4, 15], d: 120, w: 'Corta todo mundo em volta e cura com isso.' },
+    'experimental-hexplate': { x: { AS: 8 }, w: 'Usa a ultimate mais vezes e ataca rápido depois dela.' },
+    'hexoptics-c44': { m: .06, w: 'Bate mais forte quanto mais longe o alvo.' },
+    'profane-hydra': { h: [0, 0, .4, 0, 2.2], r: .5, w: 'Cada ataque corta também os monstros em volta.' },
+    'ravenous-hydra': { h: [0, 0, .4, 0, 2.2], r: .5, w: 'Cada ataque corta os monstros em volta e cura.' },
+    'stridebreaker': { h: [0, 0, .4, 0, 2.2], r: .5, w: 'Cada ataque corta também os monstros em volta.' },
+    'titanic-hydra': { h: [70, 0, 0, 0, 2], r: .5, w: 'A vida vira dano em área a cada ataque.' },
+    'hubris': { x: { AD: 12 }, xc: { AD: 45 }, w: 'Cada elite ou chefe morto aumenta o ataque. Só rende se eles caírem com frequência.' },
+    'cosmic-drive': { ms: 3, w: 'Acelera as habilidades e ele corre entre os bandos.' },
+    'zazzaks-realmspike': { e: [10, .15, 0, .03, 1, 8], mcSo: 1, w: 'Explode em elite e chefe.' },
+    'jaksho-the-protean': { d: 120, w: 'A defesa cresce 30% nas lutas longas.' },
+    'gargoyle-stoneplate': { d: 300, w: 'Dá um escudo enorme antes dos golpes mais perigosos.' },
+    'kinkou-jitte': { e: [0, 0, 0, .06, 1, 11], w: 'Abre um ponto fraco e o golpe seguinte ignora a defesa.' },
+    'knights-vow': { d: 180, w: 'Apanha 14% menos de tudo.' },
+    'mejais-soulstealer': { x: { AP: 124 }, ms: 8, w: 'Parece fraco, mas em cerca de 100 abates ganha uns 137 de poder de habilidade. Só zera se morrer ou trocar de caçada.' },
+    'dark-seal': { x: { AP: 30 }, w: 'Junta poder de habilidade a cada 5 abates.' },
+    'guinsoos-rageblade': { h: [77, 0, 0, 0, 1.2], x: { AS: 28 }, w: 'Ataca cada vez mais rápido, e cada ataque soma dano mágico.' },
+    'youmuus-ghostblade': { ms: 6, w: 'Corre mais rápido até o próximo bando.' },
+    'sanguine-blade': { x: { AS: 25, LET: 5 }, w: 'Contra poucos monstros, ataca muito mais rápido.' },
+    'spear-of-shojin': { x: { AH: 22 }, mh: .07, w: 'As habilidades voltam mais rápido e batem cada vez mais forte.' },
+    'lord-dominiks-regards': { mc: .15, w: 'Fura a armadura e bate 15% mais em elite e chefe.' },
+    'mortal-reminder': { m: .05, w: 'Fura a armadura, e os críticos deixam o monstro sangrando.' },
+    'chempunk-chainsword': { m: .04, w: 'Bate mais forte em monstro com menos da metade da vida.' },
+    'morellonomicon': { mh: .12, w: 'As habilidades deixam uma praga que continua ferindo.' },
+    'edge-of-night': { d: 70, w: 'Bloqueia um golpe perigoso a cada 40 segundos.' },
+    'banshees-veil': { d: 70, w: 'Dá muito poder de habilidade e bloqueia um golpe perigoso.' },
+    'wits-end': { h: [83, 0, 0, 0, 1], w: 'Cada ataque soma dano mágico, e ele ataca bem rápido.' },
+    'hellfire-hatchet': { q: [0, 0, .015, 2], w: 'As habilidades deixam os monstros queimando.' },
+    'bloodletters-curse': { m: .08, w: 'Vai derretendo a resistência mágica do monstro.' },
+    'malignance': { x: { AH: 3 }, e: [330, .15, 0, 0, 2, 45], w: 'Usa a ultimate mais vezes, e ela deixa uma área que fere.' },
+    'frozen-mallet': { d: 60, w: 'Ataca muito rápido e deixa os monstros lentos.' },
+    'manamune': { x: { AD: 22 }, w: 'Transforma mana em dano de ataque e ainda evolui.' },
+    'muramana': { x: { AD: 32 }, w: 'Transforma mana em dano de ataque.' },
+    'imperial-mandate': { mc: .07, w: 'Faz elite e chefe levarem mais dano.' },
+    'black-hole-gauntlet': { e: [450, 0, 0, 0, 4, 30], d: 60, w: 'Puxa o bando inteiro para perto e fere todos.' },
+    'abyssal-mask': { mm: .12, w: 'Monstros por perto levam 12% mais dano mágico.' },
+    'kraken-slayer': { h: [368, 0, 0, 0, 1, .33], r: .8, w: 'A cada 3 ataques soma um golpe extra bem forte.' },
+    'locket-of-the-iron-solari': { d: 80, w: 'Dá escudo antes dos golpes perigosos.' },
+    'innervating-locket': { x: { AP: 55 }, d: 80, w: 'Em luta longa, carrega e ganha muito poder de habilidade e um escudo.' },
+    'detonation-orb': { mh: .1, w: 'Guarda parte do dano e explode no alvo.' },
+    'perplexity': { m: .09, w: 'Fura armadura e resistência mágica ao mesmo tempo e bate mais em monstro com muita vida.' },
+    'hextech-gunblade': { e: [400, .3, 0, 0, 1, 60], w: 'Cura com todo dano causado.' },
+    'evenshroud': { m: .04, w: 'Quem ele prende leva mais dano.' },
+    'chemtech-putrifier': { m: .04, w: 'Depois de curar ou dar escudo, bate mais.' },
+    'bastionbreaker': { mc: .08, w: 'Dá um golpe forte em elite e chefe.' },
+    'hullbreaker': { mc: .12, w: 'Bate muito mais em elite e chefe.' },
+    'turbo-chemtank': { e: [180, 0, 0, 0, 4, 20], ms: 3, w: 'Corre até o bando e solta uma onda que fere todos.' },
+    'rite-of-ruin': { x: { crit: 18 }, w: 'Cada habilidade usada aumenta a chance de crítico.' },
+    'kaenic-rookern': { d: 150, w: 'Mantém um escudo grande contra dano mágico.' },
+    'bloodthirster': { d: 150, w: 'Cura muito a cada ataque e guarda o excesso como escudo.' },
+    'spirit-visage': { d: 100, w: 'Toda cura que ele recebe vale 25% mais.' },
+    'deathfire-grasp': { e: [0, 0, 0, .15, 1, 90], m: .01, w: 'Tira um pedaço da vida do alvo e bate mais nele por uns segundos.' },
+    'terminus': { h: [77, .1, 0, 0, 1], x: { PM: 15, PA: 15 }, w: 'Cada ataque soma dano mágico e vai furando a defesa.' },
+    'blackfire-torch': { q: [74, .02, 0, 3], w: 'As habilidades deixam o grupo inteiro queimando.' },
+    'liandrys-torment': { q: [0, 0, .02, 3], w: 'As habilidades queimam uma parte da vida máxima de cada monstro.' },
+    'cryptbloom': { d: 40, w: 'Ignora 30% da resistência mágica e cura quando cai um elite ou chefe.' },
+    'ardent-censer': { x: { AS: 8 }, w: 'Curar ou dar escudo faz ele atacar mais rápido.' },
+    'staff-of-flowing-water': { x: { AP: 14, AH: 5 }, w: 'Curar ou dar escudo aumenta o poder de habilidade.' },
+    'dawncore': { x: { AP: 15 }, w: 'A regeneração de mana vira poder de habilidade.' },
+    'spirit-of-the-ancient-golem': { d: 200, w: 'Aumenta toda a vida extra em 25%.' },
+    'randuins-omen': { d: 60, w: 'Dá muita armadura e deixa os inimigos lentos.' },
+    'frozen-heart': { d: 150, w: 'Monstros por perto atacam 20% mais devagar.' },
+    'thornmail': { e: [15, 0, 0, 0, 3, 1.5], w: 'Devolve dano a quem bate nele.' },
+    'phantom-dancer': { ms: 1, w: 'Ataca muito rápido, dá crítico e não trava nos monstros.' },
+    'zephyr': { ms: 12, w: 'Ataca rápido, corre muito entre os bandos e acelera as habilidades.' },
+    'radiant-virtue': { d: 120, w: 'A ultimate aumenta a vida e cura.' }, 'adaptive-helm': { d: 60, w: 'Apanha menos do mesmo golpe mágico.' }, 'force-of-nature': { d: 100, w: 'Fica mais resistente quanto mais dano mágico leva.' },
+    'swiftmarch': { x: { ADAP: 19 }, ms: 3, w: 'A velocidade também vira dano.' }, 'immortal-path': { m: .03, w: 'Bate 4% mais com a vida acima da metade.' }, 'mobility-boots': { ms: 8, w: 'Corre bem mais rápido de um bando para o outro.' }, 'plated-steelcaps': { d: 90, w: 'Apanha 10% menos dos ataques.' }, 'armored-advance': { d: 130, w: 'Apanha 10% menos dos ataques e ganha escudo.' }, 'mercurys-treads': { d: 10, w: 'Fica menos tempo preso por golpes.' }, 'chainlaced-crushers': { d: 80, w: 'Ganha escudo contra dano mágico.' }, 'symbiotic-soles': { ms: 3, w: 'Corre mais rápido entre os bandos.' }, 'synchronized-souls': { ms: 6, w: 'Corre mais rápido entre os bandos.' },
+    sheen: { l: [0, 0, 1, 0], w: 'Depois de cada habilidade o próximo ataque bate mais forte.' }, tiamat: { h: [0, 0, .4, 0, 2.2], r: .5, w: 'Cada ataque corta também os monstros em volta.' }, rageknife: { h: [37, 0, 0, 0, 1], w: 'Cada ataque soma dano mágico.' }, 'recurve-bow': { h: [15, 0, 0, 0, 1], w: 'Cada ataque soma um pouco de dano.' }, 'kircheis-shard': { e: [50, 0, 0, 0, 1, 8] }, 'bamis-cinder': { e: [18, 0, 0, 0, 3, 1], w: 'Queima os monstros em volta.' }, 'fated-ashes': { q: [20, 0, 0, 3], w: 'As habilidades deixam os monstros queimando.' }, 'haunting-guise': { mc: .05 }, 'oblivion-orb': { mh: .06, w: 'As habilidades deixam uma praga que continua ferindo.' }, 'ironspike-whip': { e: [0, 0, 1, 0, 4, 15], w: 'Corta todo mundo em volta de tempos em tempos.' }, 'executioners-calling': { m: .03 }, 'dorans-helm': { h: [5, 0, 0, 0, 1] }, 'tear-of-the-goddess': { x: { MANA: 240 } }
+  };
+  const FORCA = { D: .73, C: .82, B: .91, A: 1, S: 1.1, SS: 1.21, SSS: 1.34 }, REFINO = [0, 2, 4, 7, 10, 14, 18, 23, 29, 36, 45], FAIXAS = [1, 20, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
+  const escala = n => n <= 1000 ? Math.pow(1621, Math.pow((n - 1) / 999, 1.08)) : 1621;
+  const ESC = { AD: 1, AP: 1, HP: 1, ADAP: 1 }, RAIZ = { AS: 1, crit: 1, RV: 1, VU: 1, MSp: 1, TEN: 1, CE: 1 };
+  const NOMES = [['Dano de ataque', 'AD'], ['Poder de habilidade', 'AP'], ['Vida a cada', ''], ['Mana a cada', ''], ['Regenera', ''], ['Vida', 'HP'], ['Mana', 'MANA'], ['Velocidade de ataque', 'AS'], ['Chance de crítico', 'crit'], ['Dano crítico', 'CD'], ['Aceleração', 'AH'], ['Letalidade', 'LET'], ['Penetração de armadura', 'PA'], ['Penetração mágica', 'PM'], ['Armadura', 'AR'], ['Resistência mágica', 'RM'], ['Roubo de vida', 'RV'], ['Vampirismo', 'VU'], ['Velocidade de movimento', 'MS'], ['Força adaptativa', 'ADAP'], ['Tenacidade', 'TEN'], ['Cura e escudo', 'CE']];
+  const memo = new Map();
+  // atributos da letra A, em unidade de base (sem a escala do nível)
+  function base(I, id) {
+    if (memo.has(id)) return memo.get(id);
+    const x = I[id], o = {}, e = escala(x.b || 1);
+    for (const t of x.a) {
+      const m = /^(.*?) \+([\d.]+(?:,\d+)?)(%?)$/.exec(t); if (!m) continue;
+      const v = +m[2].replace(/\./g, '').replace(',', '.'); let k = (NOMES.find(n => m[1].startsWith(n[0])) || [, ''])[1]; if (!k) continue;
+      if (k === 'MS' && m[3]) k = 'MSp'; if (k === 'PM' && !m[3]) k = 'PMf';
+      o[k] = (o[k] || 0) + (ESC[k] ? v / e : v);
+    }
+    memo.set(id, o); return o;
+  }
+  const fimDaFaixa = f => FAIXAS[FAIXAS.indexOf(f) + 1] || f + 50;
+  function atributos(I, it, nivel) {
+    const b = base(I, it.id), l = FORCA[it.l] || 1, q = l * (1 + REFINO[it.r || 0] / 100), f = it.f || 0, idade = f ? 1 / (1 + .12 * Math.max(0, nivel - fimDaFaixa(f)) / 50) : 1, o = {};
+    for (const k in b) o[k] = b[k] * (k === 'PA' || k === 'PM' ? l : RAIZ[k] ? Math.sqrt(q) : q) * (ESC[k] ? idade : 1);
+    return o;
+  }
+  // Tipo do caminho pelos itens que ele pede: os talentos mudam de onde vem o dano.
+  function tipo(I, ch, p) {
+    const s = ch.p[p].s; let ap = 0, ad = 0, as = 0, hp = 0;
+    for (const id of s) { const b = base(I, id); if (b.AP) ap++; if (b.AD || b.crit) ad++; if (b.AS) as++; if ((b.HP || 0) > 100 && !b.AP && !b.AD || b.HP > 300) hp++; }
+    return { ap: ap >= 3 && ap >= ad, ad: ad >= 3 && ad > ap, contato: as >= 4, vida: hp >= 3 };
+  }
+  // Avalia um conjunto de itens. Devolve as duas notas.
+  function avaliar(I, champ, ch, p, nivel, itens) {
+    const c = CLS[champ], longe = LONGE.has(champ), T = tipo(I, ch, p), n = Math.max(1, nivel), s = { AD: 0, AP: 0, HP: 0, AS: 0, crit: 0, CD: 0, AH: 0, LET: 0, PA: 0, PM: 0, PMf: 0, AR: 0, RM: 0, RV: 0, VU: 0, MS: 0, MSp: 0, MANA: 0, ADAP: 0, TEN: 0, CE: 0, APp: 0 };
+    const sc = { AD: 0 }, fx = [];
+    for (const it of itens) {
+      const a = atributos(I, it, n); for (const k in a) if (k in s && it.sem !== k) s[k] += a[k];
+      const f = F[it.id]; if (!f || it.sem === 'efeito' || f.longe && !longe) continue; fx.push([f, escala(I[it.id].b || 1), it.id]);
+      for (const k in f.x || {}) s[k] += f.x[k]; if (f.xc) sc.AD += f.xc.AD;
+    }
+    if (s.ADAP) { const k = s.AP > s.AD || (s.AP === s.AD && T.ap) ? 'AP' : 'AD'; s[k] += s.ADAP * (k === 'AD' ? .6 : 1); }
+    s.AP *= 1 + s.APp;
+    const adB = n < 20 ? 58 + (n - 1) * 2.4 : 104 + Math.min(20, (n - 20) * .05), hpB = n < 20 ? 600 + (n - 1) * 55 : 1645 + Math.min(300, (n - 20) * 1.3), alvo = 1200;
+    const aprox = n < 20 ? .5 + n * .015 : Math.min(1, .8 + (n - 20) * .0025);
+    let crit = s.crit / 100; if (champ === 'yasuo' || champ === 'yone') crit *= 2; else if (c[1] < 1) crit *= .25;
+    const dc = .75 + s.CD / 100 + Math.max(0, crit - 1) * .5, mc = 1 + Math.min(1, crit) * dc;
+    let as = .68 * (1 + (longe ? .3 : .35) + s.AS / 100); if (as > 2) as = 2 + (as - 2) / 2;
+    const calc = modo => {
+      const farm = modo === 'farm', AD = adB + s.AD + (farm ? 0 : sc.AD), bAD = AD - adB, al = t => farm ? Math.min(3.2, t) : 1 + (Math.min(t, 3.5) - 1) * .55, ah = 1 + s.AH / 100;
+      let hab = 0, bas = 0, ite = 0, usos = 0, fis = 0, mag = 0; const soma = (v, m) => { if (m) mag += v; else fis += v; };
+      let kap = 0, kad = 0; for (const k of K[champ]) { kap += k[1] / Math.max(1, k[6]); kad += (k[2] + k[3]) / Math.max(1, k[6]); }
+      for (const [fl, ap, ad, ba, hp, t, cd] of K[champ]) {
+        const taxa = cd === -1 ? as : cd === 0 ? as * .55 : cd <= 1 ? 1 : ah / cd; let aap = ap, aad = ad + ba * 0, aba = ba;
+        if (farm && T.ap && kap < kad) { aap += .7 * (ad + ba); aad *= .3; aba *= .3; } if (farm && T.ad && kad < kap) { aba += .5 * ap; aap *= .6; }
+        const v = fl / 1.84 * aprox + aap * s.AP + aad * AD + aba * bAD + (hp + (T.vida ? .03 : 0)) * s.HP, cr = (champ === 'yasuo' || champ === 'yone') && cd === 0 || cd === -1 ? mc : 1;
+        const d = v * cr * taxa * al(t) * (cd === -1 ? c[1] : c[0]) * .8; hab += d; soma(d, ap > ad + ba); if (cd > 0) usos += ah / cd;
+      }
+      const ct = CONTATO[champ]; const bv = as * (AD * mc + (ct ? ct[0] / 1.84 * aprox + ct[1] * s.AP : 0)) * c[1] * (champ === 'zeri' ? .35 : 1); bas += bv; soma(bv, false);
+      if (T.contato) { const d = as * (18 + .1 * s.AP + .08 * bAD) * c[2]; bas += d; soma(d, true); }
+      let am = 1, amh = 1, ammm = 1, lam = 0, vidaEf = 0, ms = 0;
+      for (const [f, e] of fx) {
+        const r = longe && f.r ? f.r : 1, chefe = f.mcSo ? (farm ? .12 : .6) : 1;
+        if (f.h) { const [a, ap, ad, hp, t, raro] = f.h, v = (a / e + ap * s.AP + ad * AD * (ad ? mc : 1) + hp * alvo) * r * al(t) * as * (raro || 1) * c[2]; ite += v; soma(v, !(ad > 0)); }
+        if (f.e) { const [a, ap, ad, hp, t, seg] = f.e, v = (a / e + ap * s.AP + ad * AD + hp * alvo) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, ap > 0 || !ad); }
+        if (f.q) { const [a, ap, hp, t] = f.q, v = (a / e + ap * s.AP + hp * alvo) * al(t) * .7 * c[2]; ite += v; soma(v, true); }
+        if (f.l) lam = Math.max(lam, f.l[0] / e + f.l[1] * s.AP + f.l[2] * adB + f.l[3] * alvo);
+        if (f.m) am *= 1 + f.m; if (f.mc) am *= 1 + f.mc * (farm ? .12 : .6); if (f.mh) amh += f.mh; if (f.mm) ammm += f.mm; if (f.d) vidaEf += f.d; if (f.ms) ms += f.ms;
+      }
+      if (lam) { const v = lam * Math.min(usos * .8, .6, as) * c[2]; ite += v; soma(v, false); }
+      const tot = fis + mag || 1, fm = mag / tot, D0 = hab * amh + bas + ite;
+      // armadura e resistência típicas da zona, menos o que os itens furam
+      const pas = r => 100 / (100 + Math.max(0, r)), ar = 80 * (1 - Math.min(.8, s.PA / 100)) - s.LET, rm = 65 * (1 - Math.min(.8, s.PM / 100)) - s.PMf;
+      const D = D0 * am * ((1 - fm) * pas(ar) + fm * pas(rm) * ammm), vel = ms + s.MS * .11 + s.MSp;
+      const cura = (s.RV * bas / tot + s.VU) / 100, HP = hpB + s.HP + vidaEf, R = 1 + (45 + s.AR + 38 + s.RM) / 200;
+      return { D, HP, R, cura, vel, mana: s.MANA };
+    };
+    const a = calc('farm'), b = calc('poder');
+    return {
+      // limpar bandos: quase tudo é dano; andar mais rápido e não morrer ajudam um pouco
+      farm: 100 * (Math.log(a.D) + .22 * Math.log(1 + a.vel / 100 * 2) + .06 * Math.log(a.HP * a.R) + .25 * Math.min(.3, a.cura) + .00002 * Math.min(1500, a.mana)),
+      poder: 100 * (P.d * Math.log(b.D) + P.h * Math.log(b.HP) + P.r * Math.log(b.R) + P.c * Math.min(.4, b.cura) + P.v * b.vel / 100 + P.m * Math.min(1500, b.mana) / 1000)
+    };
+  }
+
+  const bota = (I, id) => !!base(I, id).MS;
+  // Frase de cada atributo: por que ele serve para este campeão.
+  const DIZ = {
+    AP: n => `Dá muito poder de habilidade, e é daí que sai o dano de ${n}.`, AD: n => `Dá muito dano de ataque, que é a base do dano de ${n}.`,
+    AS: (n, m) => m ? `${n} passa a atacar bem mais rápido, e cada ataque leva os efeitos dos itens junto.` : `${n} passa a atacar bem mais rápido.`,
+    crit: n => `${n} aproveita muito bem a chance de crítico.`, CD: () => 'Deixa os críticos mais fortes.', AH: n => `${n} usa as habilidades mais vezes.`,
+    LET: n => `Fura a armadura, então cada golpe de ${n} machuca mais.`, PA: n => `Ignora boa parte da armadura dos monstros, e o dano de ${n} é físico.`,
+    PM: n => `Ignora boa parte da resistência mágica, e o dano de ${n} é mágico.`, PMf: () => 'Fura a resistência mágica dos monstros.',
+    HP: n => `Dá muita vida, e ${n} aguenta mais tempo sem parar.`, AR: n => `${n} apanha bem menos de ataques.`, RM: n => `${n} apanha bem menos de magia.`,
+    VU: n => `Tudo que ${n} causa de dano vira cura.`, RV: n => `${n} se cura a cada ataque.`, MSp: () => 'Anda mais rápido de um bando para o outro.', MS: () => 'Anda mais rápido de um bando para o outro.',
+    ADAP: n => `Dá o tipo de dano que ${n} mais usa.`
+  };
+  function motivo(I, champ, ch, p, nivel, conj, it, modo) {
+    const cheio = avaliar(I, champ, ch, p, nivel, conj)[modo], b = base(I, it.id), partes = [];
+    const perde = k => cheio - avaliar(I, champ, ch, p, nivel, conj.map(x => x === it ? { ...it, sem: k } : x))[modo];
+    for (const k in b) if (DIZ[k]) partes.push([k, perde(k)]);
+    const f = F[it.id]; if (f && f.w && !(f.longe && !LONGE.has(champ))) partes.push(['efeito', perde('efeito')]);
+    partes.sort((x, y) => y[1] - x[1]); const tot = partes.reduce((s, x) => s + Math.max(0, x[1]), 0) || 1;
+    const bons = partes.filter((x, i) => x[1] > 0 && (i === 0 || x[1] / tot > .24)).slice(0, 2);
+    // o efeito vem primeiro quando pesa: é a parte que não se vê no cartão
+    bons.sort((x, y) => (y[0] === 'efeito') - (x[0] === 'efeito'));
+    const contato = conj.some(x => F[x.id] && F[x.id].h);
+    return bons.map(x => x[0] === 'efeito' ? f.w : DIZ[x[0]](ch.n, contato)).join(' ') || 'Soma um pouco de tudo que ele precisa.';
+  }
+  /* bolsa e usa: [{id, l, r, f, min}]. usa = null quando não se sabe o que o campeão veste.
+     Devolve, para cada nota, a melhor troca e as seguintes, já com o motivo. */
+  function melhores(I, champ, ch, p, nivel, bolsa, usa) {
+    const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return Math.max(x.min || 0, x.f || 0, I[x.id].c === 'l' ? 20 : 0) <= nivel; });
+    // sem saber o que ele veste, mede em cima de metade do conjunto recomendado, sem mostrar ganho
+    const sabe = !!usa, ref = sabe ? usa.filter(x => I[x.id]) : ch.p[p].s.filter(id => I[id] && !bota(I, id)).slice(0, 3).map(id => ({ id, l: 'C', r: 0, f: Math.min(20, nivel) }));
+    const zero = avaliar(I, champ, ch, p, nivel, ref), sai = { farm: [], poder: [], botaFarm: [], botaPoder: [] }, set = new Set([...ch.p[p].s, ...(ch.p[p].ini || [])]);
+    for (const it of cand) {
+      const eB = bota(I, it.id), igual = sabe && ref.find(x => x.id === it.id), lado = sabe ? ref.filter(x => bota(I, x.id) === eB) : ref.filter(x => x.id === it.id), cheio = sabe ? lado.length >= (eB ? 1 : 6) : lado.length > 0;
+      const ops = igual ? [igual] : cheio ? lado : [null], m = { farm: null, poder: null };
+      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of ['farm', 'poder']) { let g = v[k] - zero[k]; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, conj }; } }
+      for (const k of ['farm', 'poder']) { m[k].nota = m[k].g + (k === 'farm' && set.has(it.id) && m[k].g > 0 ? m[k].g * .15 : 0); sai[eB ? (k === 'farm' ? 'botaFarm' : 'botaPoder') : k].push(m[k]); }
+    }
+    for (const k in sai) {
+      const modo = /oder/.test(k) ? 'poder' : 'farm'; sai[k] = sai[k].filter(x => !sabe || x.g > .5).sort((a, b) => b.nota - a.nota).slice(0, 3);
+      for (const x of sai[k]) { x.por = motivo(I, champ, ch, p, nivel, x.conj, x.it, modo); x.pct = sabe ? Math.max(1, Math.round((Math.exp(x.g / 100) - 1) * 100)) : null; if (!sabe) x.sai = null; delete x.conj; }
+    }
+    return { sabe, ...sai };
+  }
+  /* Arruma o time inteiro de uma vez. grupo: [{champ, ch, p, nivel, usa}], bolsa: itens soltos.
+     A cada volta faz a troca que mais rende, e o que saiu de um fica livre para outro.
+     Devolve só a diferença entre o começo e o fim, na ordem em que dá para executar. */
+  const serve = (I, x, nivel) => I[x.id] && I[x.id].a.length && Math.max(x.min || 0, x.f || 0, I[x.id].c === 'l' ? 20 : 0) <= nivel;
+  const PISO = { farm: 12, poder: 1e9 }; // no modo farmar, não troca se o Poder cair mais que isto (em %)
+  const emPct = g => (Math.exp(g / 100) - 1) * 100;
+  function trocaPara(I, e, it, modo, zero) {
+    const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
+    for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), g = v[modo] - zero[modo]; if (emPct(zero.poder - v.poder) > PISO[modo]) continue; if (!m || g > m.g) m = { it, i, g }; }
+    return m;
+  }
+  // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
+  function espacos(I, usa) { const s = Array(7).fill(null); let n = 0; for (const x of usa) if (I[x.id]) { if (bota(I, x.id)) s[6] = x; else if (n < 6) s[n++] = x; } return s; }
+  function arrumarTime(I, grupo, bolsa, modo, minimo = 1) {
+    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, usa, era: usa.slice() }; });
+    const melhor = e => {
+      const zero = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), vistos = new Set(); let m = null;
+      for (const it of saco) { const k = [it.id, it.l, it.r, it.f].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
+      return m;
+    };
+    const ach = new Map();
+    for (let volta = 0; volta < 40; volta++) {
+      for (const e of time) if (!ach.has(e)) ach.set(e, melhor(e));
+      const e = time.filter(x => ach.get(x)).sort((a, b) => ach.get(b).g - ach.get(a).g)[0]; if (!e) break;
+      const { it, i } = ach.get(e), sai = e.usa[i]; e.usa[i] = it; saco.splice(saco.indexOf(it), 1); if (sai) saco.push(sai);
+      ach.delete(e); for (const o of time) if (sai || (ach.get(o) || {}).it === it) ach.delete(o);
+    }
+    const falta = time.map(e => e.usa.map((it, i) => it === e.era[i] ? null : { champ: e.champ, i, it, sai: e.era[i] }).filter(Boolean)), livre = new Set(), passos = []; const naBolsa = new Set(saco);
+    // o que hoje está no corpo de outro só pode ir depois que ele soltar
+    const preso = new Set(time.flatMap(e => e.era.filter(Boolean)));
+    for (let andou = true; andou;) { andou = false; for (const l of falta) for (let j = 0; j < l.length; j++) if (!preso.has(l[j].it) || livre.has(l[j].it)) { const [x] = l.splice(j--, 1); if (x.sai) livre.add(x.sai); passos.push(x); andou = true; } }
+    const quem = time.map(e => {
+      const a = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.era.filter(Boolean)), b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), meus = passos.filter(x => x.champ === e.champ);
+      for (const x of meus) { const sem = e.usa.slice(); sem[x.i] = x.sai; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, sem.filter(Boolean)); x.farm = Math.round(emPct(b.farm - v.farm)); x.poder = Math.round(emPct(b.poder - v.poder)); x.por = motivo(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean), x.it, modo); }
+      return { champ: e.champ, nivel: e.nivel, usa: e.usa.filter(Boolean), trocas: meus, farm: Math.round(emPct(b.farm - a.farm)), poder: Math.round(emPct(b.poder - a.poder)) };
+    });
+    return { modo, passos, quem, sobra: [...naBolsa] };
+  }
+  const P = { d: .5, h: .15, r: .19, c: .37, v: .22, m: .02 };
+  return { CLS, F, P, bota, melhores, arrumarTime, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+})();
+if (typeof module !== 'undefined') module.exports = SENT_ITENS;

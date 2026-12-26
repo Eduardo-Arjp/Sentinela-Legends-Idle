@@ -1,0 +1,40 @@
+SENTINELA · Legends Idle
+========================
+
+COMO INSTALAR (Chrome, Brave, Edge ou Opera)
+1. Extraia o zip numa pasta que você não vai apagar.
+2. Abra chrome://extensions (no Brave, brave://extensions).
+3. Ligue o "Modo do desenvolvedor".
+4. Clique em "Carregar sem compactação" e escolha a pasta Sentinela-Legends-Idle.
+5. Volte ao jogo e aperte F5. Aparece um botão com uma sentinela no canto esquerdo.
+
+COMO ATUALIZAR
+Troque os arquivos da pasta pelos novos, clique na setinha de recarregar da Sentinela
+na página de extensões e aperte F5 no jogo. Seus ajustes continuam.
+
+O QUE TEM
+- Agora: próximo talento, avisos do time, tarefas do dia e relógio.
+- Build: 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500, com itens,
+  façanhas e combos. Na árvore do jogo (K), os números 1, 2 e 3 mostram onde pôr.
+- Mochila (I): mostra quantas trocas cada campeão tem a fazer. Vermelho = tire.
+  Verde = ponha. Clique no retrato para ver o porquê. O botão "Farmar / Poder"
+  escolhe o objetivo. Quem troca os itens é você.
+  Passe uma vez por cada campeão com as setas ‹ › para ela ver o que ele usa.
+- Interface: mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
+  A Fonte e a caçada têm lugares próprios. Os campeões também sobem e descem
+  pelas setas ↑ ↓.
+- Chat: tamanho da letra, transparência, esconder avisos de drop, destacar palavras
+  com aviso e esconder mensagens com certas palavras.
+- Itens: busca com atributos, onde cai e quem usa.
+- Jornada: quanto falta para cada nível, o que fazer em cada fase e as zonas.
+- Forja: custo médio do refino e comparação entre itens.
+- Dicas: guia rápido, relatório de bug pronto para o Discord e anotações.
+- Mercado: desativado por enquanto, até os admins do jogo dizerem se uma extensão
+  pode acompanhar os anúncios.
+
+BOM SABER
+- Ela só lê a tela e muda o visual dela. Não clica em nada do jogo, não equipa, não
+  compra, não gasta pontos e não manda nada para fora.
+- As builds e os ganhos em % são estimativas de um simulador feito com os números da
+  wiki. Confirme o XP por hora no Hunt Analyzer (H).
+- Projeto de fã, sem ligação com a equipe do jogo.

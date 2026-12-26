@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Sentinela · Legends Idle",
+  "short_name": "Sentinela",
+  "version": "2.0.1",
+  "description": "Mostra o que tirar e o que equipar, arruma a tela e o chat e guia as árvores. Só lê a tela: não joga por você.",
+  "minimum_chrome_version": "111",
+  "permissions": ["notifications", "storage"],
+  "host_permissions": ["https://legendsidle.lol/*"],
+  "background": { "service_worker": "sw.js" },
+  "content_scripts": [{
+    "matches": ["https://legendsidle.lol/jogar*"],
+    "js": ["dados.js", "nucleo.js", "itens.js", "tela.js", "chat.js", "tela.js", "chat.js", "tela.js", "chat.js", "textos.js", "estilo.js", "conteudo.js"],
+    "run_at": "document_idle"
+  }],
+  "action": { "default_title": "Abrir a Sentinela", "default_icon": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png" } },
+  "icons": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" }
+}
