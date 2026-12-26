@@ -233,10 +233,10 @@
   }
 
   // ---------- marcas na mochila ----------
-  let camadaTxt = '', dicaPresa = false;
-  function por(c, alvo) { camada.append(c); const r = alvo.getBoundingClientRect(), q = c.getBoundingClientRect(); c.style.left = prende(r.left, innerWidth - q.width - 8) + 'px'; c.style.top = (r.bottom + 8 + q.height > innerHeight && r.top > q.height + 8 ? r.top - q.height - 8 : prende(r.bottom + 8, innerHeight - q.height - 4)) + 'px'; dica = c; }
+  let camadaTxt = '', dicaPresa = false, zonas = [], dicaDe = null, apertou = false, arrastando = false;
+  function por(c, alvo) { c.classList.toggle('presa', !!dicaPresa); camada.append(c); const r = alvo.getBoundingClientRect(), q = c.getBoundingClientRect(); c.style.left = prende(r.left, innerWidth - q.width - 8) + 'px'; c.style.top = (r.bottom + 8 + q.height > innerHeight && r.top > q.height + 8 ? r.top - q.height - 8 : prende(r.bottom + 8, innerHeight - q.height - 4)) + 'px'; dica = c; }
   function abrirDica(id, alvo) { fecharDica(); por(h('div', { cl: 'dica', role: 'tooltip' }, h('div', { cl: 'lin' }, retrato(id), h('div', { cl: 'tit cresce' }, C[id].n), h('span', { cl: 'peq fraco' }, 'Nv ' + nivelDe(id))), trocasDe(id, dicaPresa === id), dicaPresa === id ? null : h('p', { cl: 'peq fraco' }, 'Clique para fixar.')), alvo); }
-  const fecharDica = () => { if (dica) dica.remove(); dica = null; };
+  const fecharDica = () => { if (dica) dica.remove(); dica = null; dicaDe = null; };
   // Quem aproveita este item, quanto ganha e por quê.
   function dicaDoItem(it, alvo) {
     fecharDica(); const ids = quemQuer(it), n = copiasDe(it), d = donosDe(it); if (!ids.length) return;
@@ -244,10 +244,32 @@
       ids.map(id => { const x = trocaCom(planoDe(id), it); return h('div', { cl: 'mi' }, retrato(id), h('div', { cl: 'cresce' }, h('div', {}, h('b', {}, C[id].n), ids.length > n && d.includes(id) ? h('span', { cl: 'peq verde' }, ' · rende mais aqui') : null), h('div', { cl: 'peq num' }, h('span', { cl: x.farm >= 0 ? 'verde' : 'ruim' }, `${sinal(x.farm)} farmando`), ' · ', h('span', { cl: x.poder >= 0 ? 'ouro' : 'ruim' }, `${sinal(x.poder)} de Poder`)), h('div', { cl: 'peq' }, x.por), h('div', { cl: 'peq fraco' }, x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'))); }),
       ids.length > n ? h('p', { cl: 'peq ouro' }, `Você só tem ${n}. Escolha com quem fica.`) : null), alvo);
   }
+  // Ao lado do item, sem cobrir a janelinha que o próprio jogo abre.
+  function ladoDoJogo(b) {
+    if (!dica || dicaDe !== b) return; const j = [...document.querySelectorAll('.it-tip')].find(e => e.getClientRects().length); if (!j) return;
+    const s = b.getBoundingClientRect(), g = j.getBoundingClientRect(), q = dica.getBoundingClientRect(), x = [Math.min(g.left, s.left) - q.width - 8, Math.max(g.right, s.right) + 8].find(x => x >= 4 && x + q.width <= innerWidth - 4);
+    if (x !== undefined) { dica.style.left = x + 'px'; dica.style.top = prende(s.top, innerHeight - q.height - 4) + 'px'; }
+  }
+  const mostrarCamada = sim => { arrastando = !sim; camada.style.visibility = sim ? '' : 'hidden'; host.toggleAttribute('solta', !sim); };
+  // Os retratos não recebem o mouse: quem pega e arrasta é sempre o item do jogo. Aqui só olho por onde o mouse passa.
+  function olharMouse(e) {
+    if (arrastando) mostrarCamada(true); // durante o arrasto do navegador não há pointermove
+    if (!zonas.length || apertou || dicaPresa) return;
+    const z = e.composedPath()[0] instanceof Element && !e.composedPath().includes(host) ? zonas.find(z => z.b.isConnected && z.b.contains(e.composedPath()[0])) : null;
+    if (z ? dicaDe === z.b : !dicaDe) return; fecharDica(); if (!z) return;
+    dicaDoItem(z.it, z.b); if (dica) { dicaDe = z.b; ladoDoJogo(z.b); for (const ms of [60, 200, 500]) setTimeout(() => ladoDoJogo(z.b), ms); }
+  }
+  const soltou = () => { apertou = false; if (arrastando) mostrarCamada(true); else host.removeAttribute('solta'); };
+  document.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') olharMouse(e); }, { passive: true, capture: true });
+  document.addEventListener('pointerdown', e => { if (!e.isTrusted || e.composedPath().includes(host)) return; apertou = true; if (e.target instanceof Element && e.target.closest('.it-slot')) host.toggleAttribute('solta', true); if (dicaDe) fecharDica(); }, { passive: true, capture: true });
+  document.addEventListener('pointerup', e => { soltou(); if (e.pointerType === 'touch') olharMouse(e); }, { passive: true, capture: true });
+  document.addEventListener('pointercancel', () => { apertou = false; if (!arrastando) host.removeAttribute('solta'); }, { passive: true, capture: true });
+  document.addEventListener('dragstart', e => { if (e.isTrusted) { if (dicaDe) fecharDica(); mostrarCamada(false); } }, { passive: true, capture: true });
+  for (const ev of ['dragend', 'drop']) document.addEventListener(ev, e => { if (e.isTrusted) soltou(); }, { passive: true, capture: true });
   const ouvinte = (id, abre = a => abrirDica(id, a)) => ({ onpointerenter: e => { if (e.pointerType !== 'touch' && !dicaPresa) abre(e.currentTarget); }, onpointerleave: e => { if (e.pointerType !== 'touch' && !dicaPresa) fecharDica(); }, onclick: e => { const a = dicaPresa === id; dicaPresa = a ? false : id; if (a) fecharDica(); else abre(e.currentTarget); } });
   // Outra janela do jogo por cima da mochila: aí não desenho nada.
   function mochilaCoberta() { const r = moch.d.getBoundingClientRect(), t = moch.d.querySelector('.qw-title'), q = t && t.getBoundingClientRect(); return [[r.left + 14, r.top + r.height / 2], q ? [q.left + 8, q.top + q.height / 2] : [r.left + 14, r.top + 40], [r.right - 14, r.top + r.height / 2]].some(([x, y]) => { const e = document.elementsFromPoint(x, y).find(e => e !== host); return e && !moch.d.contains(e) && !e.contains(moch.d); }); }
-  function limparCamada() { if (camadaTxt) { camadaTxt = ''; camada.textContent = ''; dica = null; dicaPresa = false; } }
+  function limparCamada() { if (camadaTxt) { camadaTxt = ''; camada.textContent = ''; dica = null; dicaPresa = false; } zonas = []; dicaDe = null; }
   function marcarMochila() {
     ladoToasts();
     if (!moch || !moch.d.isConnected || !moch.d.getClientRects().length || !G.cfg.marcarMochila || aberto || edicao || !time.length || mochilaCoberta()) { limparCamada(); return; }
@@ -263,9 +285,10 @@
       const r = b.getBoundingClientRect(); if (!r.width || !visivel(b, r)) continue; const eu = l.findIndex(y => y[0] === moch.id), m = eu > 1 ? [l[0], l[eu]] : l.slice(0, 2), it = moch.slots.find(s => s.b === b).it;
       m.forEach((y, j) => pinos.push(['e', y[0], y[1], Math.round(r.right - 21 - (m.length - 1 - j) * 23), Math.round(r.bottom - 19), it, j && l.length > 2 ? l.length - 2 : 0]));
     }
+    zonas = [...alvos.keys()].map(b => ({ b, it: moch.slots.find(s => s.b === b).it }));
     const txt = JSON.stringify([pinos, cabe, Math.round(fimT), tr && Math.round(tr.top), innerWidth, innerHeight, modo(), time.map(c => c.id + c.nivel), time.map(c => { const q = planoDe(c.id); return q && q.trocas.map(x => chaveIt(x.it) + (x.sai ? chaveIt(x.sai) : '')); }), p && p.passos.length, p && p.faltam]);
-    if (txt === camadaTxt) return; camadaTxt = txt; camada.textContent = ''; dica = null;
-    for (const [t, id, n, x, y, w, a] of pinos) camada.append(t === 'e' ? h('button', { cl: 'pino' + (id === moch.id ? ' eu' : ''), type: 'button', 'data-c': id, 'data-i': chaveIt(w), 'aria-label': `${nomeIt(w)} serve para ${C[id].n}${a ? ` e mais ${a}` : ''}`, st: { left: x + 'px', top: y + 'px' }, ...ouvinte('i:' + chaveIt(w), b => dicaDoItem(w, b)) }, retrato(id), id === moch.id ? h('b', {}, n) : null, a ? h('i', {}, '+' + a) : null) : h('div', { cl: 'tirar', 'aria-hidden': 'true', st: { left: x + 'px', top: y + 'px', width: w + 'px', height: a + 'px' } }, h('b', {}, n)));
+    if (txt === camadaTxt) return; camadaTxt = txt; camada.textContent = ''; dica = null; dicaDe = null;
+    for (const [t, id, n, x, y, w, a] of pinos) camada.append(t === 'e' ? h('div', { cl: 'pino' + (id === moch.id ? ' eu' : ''), 'aria-hidden': 'true', 'data-c': id, 'data-i': chaveIt(w), st: { left: x + 'px', top: y + 'px' } }, retrato(id), id === moch.id ? h('b', {}, n) : null, a ? h('i', {}, '+' + a) : null) : h('div', { cl: 'tirar', 'aria-hidden': 'true', st: { left: x + 'px', top: y + 'px', width: w + 'px', height: a + 'px' } }, h('b', {}, n)));
     const total = time.reduce((s, c) => s + ((planoDe(c.id) || {}).trocas || []).length, 0), dentro = [time.map(c => { const q = planoDe(c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: 'quem', 'data-c': c.id, 'aria-label': `${C[c.id].n}: ${!q ? 'ainda não li os itens' : n ? plural(n, 'troca', 'trocas') : 'já está com o melhor'}`, ...ouvinte(c.id) }, retrato(c.id), !q ? h('span', { cl: 'conta fraco' }, '?') : n ? h('span', { cl: 'conta' }, n) : h('span', { cl: 'conta ok' }, '✓')); }),
       h('button', { type: 'button', cl: 'bt modo', title: 'Trocar entre farmar mais rápido e ter mais Poder', onclick: () => { G.cfg.modoMoch = modo() === 'farm' ? 'poder' : 'farm'; salvar('cfg'); camadaTxt = ''; dicaPresa = false; marcarMochila(); } }, modo() === 'farm' ? 'Farmar' : 'Poder'),
       p && p.faltam.length ? h('span', { cl: 'peq recado' }, 'Passe pelos campeões com as setas ‹ ›') : p && total ? bt(`Ver ${plural(total, 'troca', 'trocas')}`, () => abrir(true, 'mochila')) : h('span', { cl: 'verde tit' }, 'Time pronto')];
@@ -327,7 +350,7 @@
     return { t: 'sobra', tit: 'Seu time não usa', txt: 'Veja o preço no Mercado antes de vender na loja.' };
   }
   const fila = []; let festaEl = null, festaFim = 0;
-  const ladoToasts = () => toasts.classList.toggle('lado', aberto || !!moch || !!festaEl);
+  const ladoToasts = () => toasts.classList.toggle('lado', aberto || !!moch || !!festaEl || !!document.querySelector('[role=dialog][aria-label="Banco"]'));
   function fecharFesta() { clearTimeout(festaFim); if (festaEl) festaEl.remove(); festaEl = null; ladoToasts(); setTimeout(() => proximaFesta(), 250); }
   const janelaAberta = () => [...document.querySelectorAll('[role=dialog]')].some(d => d.getClientRects().length);
   function proximaFesta() {
