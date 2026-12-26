@@ -32,7 +32,8 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Lojista:** marca o que dá para vender sem medo e o que vale ver o preço antes. Quem vende é você.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
 - **XP por hora:** o ritmo do campeão em foco e o tempo para o próximo nível, sempre na tela.
-- **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê, para farmar ou para ter Poder. Quem troca os itens é você.
+- **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê.
+- **Equipar com um clique:** escolha **Farmar**, **Dano** ou **Poder** e aperte **Equipar time**. Ela mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Cada campeão pode ter o próprio objetivo, ou ficar como está.
 - **Interface:** mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
 - **Chat:** tamanho da letra, transparência, palavras em destaque e mensagens escondidas.
 - **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto falta para o próximo nível, custo do refino e um guia por fase.
@@ -42,7 +43,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 
 ## O que ela faz e não faz
 
-Ela lê a tela do jogo e muda o visual dela. Não clica em nada do jogo, não equipa, não compra, não gasta pontos e não envia dados para lugar nenhum. As configurações ficam no seu navegador.
+Ela lê a tela do jogo e muda o visual dela. Só mexe no jogo quando você aperta **Equipar**, **Ler o time** ou **Desfazer**, e só nos itens da mochila. Não compra, não vende, não gasta pontos e não envia dados para lugar nenhum. As configurações ficam no seu navegador.
 
 As builds e os ganhos em % são estimativas de um simulador feito com os números da [wiki](https://wiki.legendsidle.lol). Confirme o XP por hora no Hunt Analyzer do jogo.
 

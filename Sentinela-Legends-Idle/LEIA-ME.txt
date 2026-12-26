@@ -24,9 +24,11 @@ O QUE TEM
   façanhas e combos. Na árvore do jogo (K), os números 1, 2 e 3 mostram onde pôr.
 - XP por hora do campeão em foco, sempre na tela. Arraste para mover.
 - Mochila (I): cada item mostra o retrato de todos que aproveitam. Passe o mouse nele
-  para ver quanto cada um ganha e por quê. Vermelho = tire. Verde = ponha. O botão "Farmar / Poder"
-  escolhe o objetivo. Quem troca os itens é você.
-  Passe uma vez por cada campeão com as setas ‹ › para ela ver o que ele usa.
+  para ver quanto cada um ganha e por quê. Vermelho = tire. Verde = ponha.
+- Equipar: na mochila, escolha Farmar, Dano ou Poder e aperte "Equipar time". Ela
+  mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Na primeira
+  vez, aperte "Ler o time". Na aba Mochila, cada campeão pode ter o próprio objetivo,
+  ou ficar como está.
 - Interface: mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
   A Fonte e a caçada têm lugares próprios. Os campeões também sobem e descem
   pelas setas ↑ ↓.
@@ -40,8 +42,8 @@ O QUE TEM
   pode acompanhar os anúncios.
 
 BOM SABER
-- Ela só lê a tela e muda o visual dela. Não clica em nada do jogo, não equipa, não
-  compra, não gasta pontos e não manda nada para fora.
+- Ela só mexe no jogo quando você aperta Equipar, Ler o time ou Desfazer. Não compra,
+  não vende, não gasta pontos e não manda nada para fora.
 - As builds e os ganhos em % são estimativas de um simulador feito com os números da
   wiki. Confirme o XP por hora no Hunt Analyzer (H).
 - Projeto de fã, sem ligação com a equipe do jogo.

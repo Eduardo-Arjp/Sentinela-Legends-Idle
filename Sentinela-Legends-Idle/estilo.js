@@ -90,7 +90,7 @@ ul.pontos{padding-left:18px}ul.pontos li{margin:5px 0}
 .quem{display:flex;align-items:center;gap:4px;height:42px;padding:3px;border:1px solid var(--linha);background:var(--fundo2);flex:none}
 .quem:hover,.quem:focus-visible{border-color:var(--ouro)}
 .quem .ret{width:34px;height:34px}.conta{min-width:26px;text-align:center;font:24px/1 var(--t);color:var(--ouro)}.conta.ok{color:var(--verde);font-family:inherit;font-size:18px}.conta.fraco{color:var(--fraco)}
-.tira .bt{height:42px;flex:none}.modo{min-width:74px}
+.tira .bt{height:42px;flex:none}.modo{min-width:74px}.seg{display:flex;flex:none}.seg .bt+.bt{margin-left:-1px}.seg .bt[aria-pressed=true]{background:var(--verde);border-color:var(--verde);color:#0d2a22}.cartao select{max-width:200px}
 .xph{position:fixed;z-index:1;display:flex;align-items:center;gap:7px;height:28px;padding:2px 9px 2px 3px;background:#0b1222d9;border:1px solid var(--ouro2);color:var(--fraco);font:18px/1 var(--t);white-space:nowrap;cursor:pointer;touch-action:none}.xph[hidden]{display:none}.xph:hover,.xph:focus-visible{border-color:var(--ouro)}.xph .ret{width:22px;height:22px;border:0;pointer-events:none}.xph b{font-weight:400;font-size:20px;color:var(--verde)}
 :host([solta]) *{pointer-events:none!important}:host([solta]) :is(.toasts,.festa,.bolha,.xph){opacity:.25;transition:opacity .15s .15s}.dica:not(.presa){pointer-events:none}.pino{pointer-events:none;box-sizing:border-box;position:fixed;z-index:2;width:22px;height:22px;padding:0;border:2px solid var(--ouro2);background:#0b1222;line-height:0}
 .pino .ret{width:18px;height:18px;border:0}.pino.eu{border-color:var(--verde);z-index:3}.pino i{position:absolute;right:-3px;top:-10px;padding:0 3px;background:#0b1222;color:var(--ouro);font:15px/14px var(--t)}

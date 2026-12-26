@@ -257,6 +257,7 @@ const SENT_ITENS = (() => {
     const a = calc('farm'), b = calc('poder');
     return {
       // limpar bandos: quase tudo é dano; andar mais rápido e não morrer ajudam um pouco
+      dano: 100 * Math.log(b.D), // só o dano num alvo resistente, sem contar defesa
       farm: 100 * (Math.log(a.D) + .22 * Math.log(1 + a.vel / 100 * 2) + .06 * Math.log(a.HP * a.R) + .25 * Math.min(.3, a.cura) + .00002 * Math.min(1500, a.mana)),
       poder: 100 * (P.d * Math.log(b.D) + P.h * Math.log(b.HP) + P.r * Math.log(b.R) + P.c * Math.min(.4, b.cura) + P.v * b.vel / 100 + P.m * Math.min(1500, b.mana) / 1000)
     };
@@ -288,19 +289,20 @@ const SENT_ITENS = (() => {
   }
   /* bolsa e usa: [{id, l, r, f, min}]. usa = null quando não se sabe o que o campeão veste.
      Devolve, para cada nota, a melhor troca e as seguintes, já com o motivo. */
+  const MODOS = ['farm', 'dano', 'poder'];
   function melhores(I, champ, ch, p, nivel, bolsa, usa) {
     const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f, x.min, x.ok].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return serve(I, x, nivel); });
     // sem saber o que ele veste, mede em cima de metade do conjunto recomendado, sem mostrar ganho
     const sabe = !!usa, ref = sabe ? usa.filter(x => I[x.id]) : ch.p[p].s.filter(id => I[id] && !bota(I, id)).slice(0, 3).map(id => ({ id, l: 'C', r: 0, f: Math.min(20, nivel) }));
-    const zero = avaliar(I, champ, ch, p, nivel, ref), sai = { farm: [], poder: [], botaFarm: [], botaPoder: [] }, set = new Set([...ch.p[p].s, ...(ch.p[p].ini || [])]);
+    const zero = avaliar(I, champ, ch, p, nivel, ref), sai = { farm: [], dano: [], poder: [], botaFarm: [], botaDano: [], botaPoder: [] }, set = new Set([...ch.p[p].s, ...(ch.p[p].ini || [])]);
     for (const it of cand) {
       const eB = bota(I, it.id), igual = sabe && ref.find(x => x.id === it.id), lado = sabe ? ref.filter(x => bota(I, x.id) === eB) : ref.filter(x => x.id === it.id), cheio = sabe ? lado.length >= (eB ? 1 : 6) : lado.length > 0;
-      const ops = igual ? [igual] : cheio ? lado : [null], m = { farm: null, poder: null };
-      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of ['farm', 'poder']) { let g = v[k] - zero[k]; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, conj }; } }
-      for (const k of ['farm', 'poder']) { m[k].nota = m[k].g + (k === 'farm' && set.has(it.id) && m[k].g > 0 ? m[k].g * .15 : 0); sai[eB ? (k === 'farm' ? 'botaFarm' : 'botaPoder') : k].push(m[k]); }
+      const ops = igual ? [igual] : cheio ? lado : [null], m = {};
+      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of MODOS) { let g = v[k] - zero[k]; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, conj }; } }
+      for (const k of MODOS) { m[k].nota = m[k].g + (k === 'farm' && set.has(it.id) && m[k].g > 0 ? m[k].g * .15 : 0); sai[eB ? 'bota' + k[0].toUpperCase() + k.slice(1) : k].push(m[k]); }
     }
     for (const k in sai) {
-      const modo = /oder/.test(k) ? 'poder' : 'farm'; sai[k] = sai[k].filter(x => !sabe || x.g > .5).sort((a, b) => b.nota - a.nota).slice(0, 3);
+      const modo = MODOS.find(x => k.toLowerCase().endsWith(x)); sai[k] = sai[k].filter(x => !sabe || x.g > .5).sort((a, b) => b.nota - a.nota).slice(0, 3);
       for (const x of sai[k]) { x.por = motivo(I, champ, ch, p, nivel, x.conj, x.it, modo); x.pct = sabe ? Math.max(1, Math.round((Math.exp(x.g / 100) - 1) * 100)) : null; if (!sabe) x.sai = null; delete x.conj; }
     }
     return { sabe, ...sai };
@@ -320,7 +322,7 @@ const SENT_ITENS = (() => {
       const min = x.min || (a.min && nivel && a.min > nivel ? 0 : a.min || 0); return min ? { ...r, min } : { ...r, min, ok: Math.min(a.ok || 9999, nivel || 9999) };
     });
   }
-  const PISO = { farm: 12, poder: 1e9 }; // no modo farmar, não troca se o Poder cair mais que isto (em %)
+  const PISO = { farm: 12, dano: 20, poder: 1e9 }; // não troca se o Poder cair mais que isto (em %): dano nenhum serve com o campeão morto
   const emPct = g => (Math.exp(g / 100) - 1) * 100;
   function trocaPara(I, e, it, modo, zero) {
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
@@ -329,11 +331,12 @@ const SENT_ITENS = (() => {
   }
   // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
   function espacos(I, usa) { const s = Array(7).fill(null); let n = 0; for (const x of usa) if (I[x.id]) { if (bota(I, x.id)) s[6] = x; else if (n < 6) s[n++] = x; } return s; }
+  // Cada campeão pode ter o próprio objetivo (g.modo); sem ele, vale o do time.
   function arrumarTime(I, grupo, bolsa, modo, minimo = 1) {
-    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, usa, era: usa.slice() }; });
+    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, modo: g.modo || modo, usa, era: usa.slice() }; });
     const melhor = e => {
       const zero = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), vistos = new Set(); let m = null;
-      for (const it of saco) { const k = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
+      for (const it of saco) { const k = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, e.modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
       return m;
     };
     const ach = new Map();
@@ -349,8 +352,8 @@ const SENT_ITENS = (() => {
     for (let andou = true; andou;) { andou = false; for (const l of falta) for (let j = 0; j < l.length; j++) if (!preso.has(l[j].it) || livre.has(l[j].it)) { const [x] = l.splice(j--, 1); if (x.sai) livre.add(x.sai); passos.push(x); andou = true; } }
     const quem = time.map(e => {
       const a = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.era.filter(Boolean)), b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), meus = passos.filter(x => x.champ === e.champ);
-      for (const x of meus) { const sem = e.usa.slice(); sem[x.i] = x.sai; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, sem.filter(Boolean)); x.farm = Math.round(emPct(b.farm - v.farm)); x.poder = Math.round(emPct(b.poder - v.poder)); x.por = motivo(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean), x.it, modo); }
-      return { champ: e.champ, nivel: e.nivel, usa: e.usa.filter(Boolean), trocas: meus, farm: Math.round(emPct(b.farm - a.farm)), poder: Math.round(emPct(b.poder - a.poder)) };
+      for (const x of meus) { const sem = e.usa.slice(); sem[x.i] = x.sai; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, sem.filter(Boolean)); for (const k of MODOS) x[k] = Math.round(emPct(b[k] - v[k])); x.por = motivo(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean), x.it, e.modo); }
+      return { champ: e.champ, nivel: e.nivel, modo: e.modo, usa: e.usa.filter(Boolean), trocas: meus, ...Object.fromEntries(MODOS.map(k => [k, Math.round(emPct(b[k] - a[k]))])) };
     });
     return { modo, passos, quem, sobra: [...naBolsa] };
   }
@@ -365,6 +368,6 @@ const SENT_ITENS = (() => {
     });
   }
   const P = { d: .5, h: .15, r: .19, c: .37, v: .22, m: .02 };
-  return { CLS, F, P, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;
