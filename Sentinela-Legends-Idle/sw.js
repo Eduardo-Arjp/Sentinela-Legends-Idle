@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((m, quem, responder) => {
 chrome.notifications.onClicked.addListener(async id => {
   chrome.notifications.clear(id);
   const aba = await abaDoJogo(true);
-  if (aba) chrome.tabs.sendMessage(aba.id, { t: 'abrir', aba: id.startsWith('c:') ? 'chat' : 'agora' }).catch(() => {});
+  if (aba) chrome.tabs.sendMessage(aba.id, { t: 'abrir', aba: id.startsWith('d:') ? 'drops' : id.startsWith('c:') ? 'chat' : 'agora' }).catch(() => {});
 });
 chrome.action.onClicked.addListener(async () => {
   const aba = await abaDoJogo(true);

@@ -3,11 +3,12 @@
   'use strict';
   if (window.__sentinela) return; window.__sentinela = true;
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, C = D.champs, I = D.itens;
-  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm' };
-  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [] };
+  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro' };
+  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, nov: '' };
+  const VERSAO = '2.1';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
-  let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
+  let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
   const jaAvisei = {};
 
   // ---------- base ----------
@@ -63,7 +64,7 @@
   const arrumar = () => { colocar(bolha, G.pos.bolha, 12, 108); if (aberto) colocar(painel, G.pos.painel, (innerWidth - 660) / 2, 8); };
   addEventListener('resize', arrumar);
   function abrir(sim, qual) {
-    if (qual) aba = qual; if (sim && edicao) editar(false); aberto = sim; painel.hidden = !sim; toasts.classList.toggle('lado', sim || !!moch);
+    if (qual) aba = qual; if (sim && edicao) editar(false); aberto = sim; painel.hidden = !sim; ladoToasts();
     if (sim) { pintar(true); arrumar(); corpo.focus({ preventScroll: true }); } else bolha.focus({ preventScroll: true });
   }
 
@@ -145,7 +146,8 @@
     const quem = /^(.+?) · Nv\.? *([\d.]+)/.exec(((d.querySelector('.it-who-mid b') || {}).textContent || '').trim()), id = quem && Object.keys(C).find(k => C[k].n === quem[1]);
     if (id && veste.length) { const v = { n: +quem[2].replace(/\./g, ''), it: veste.map(lerSlot).filter(Boolean).map(comFaixa) }; if (veste.some(b => cheio(b) && !lerSlot(b))) v.x = 1; if (JSON.stringify(G.veste[id]) !== JSON.stringify(v)) { G.veste[id] = v; salvar('veste'); } }
     // com um filtro do jogo ligado, só parte aparece: não troca a leitura completa por ela
-    const usados = +(/Mochila · (\d+)\//.exec(d.innerText || '') || [, 0])[1], inteira = slots.length >= usados;
+    const lt = /Mochila · (\d+)\/(\d+)/.exec(d.innerText || ''), usados = lt ? +lt[1] : 0; if (lt && (!G.lota || G.lota.u !== usados || G.lota.t !== +lt[2])) { G.lota = { u: usados, t: +lt[2] }; salvar('lota'); }
+    const inteira = slots.length >= usados;
     if (slots.length ? inteira || !G.bolsa : !usados && G.bolsa) { const l = slots.map(x => x.it), t = JSON.stringify(l); if (t !== bolsaTxt) { bolsaTxt = t; G.bolsa = l; salvar('bolsa'); } }
     moch = { d, slots, veste, id, inteira };
   }
@@ -202,7 +204,7 @@
   function mochilaCoberta() { const r = moch.d.getBoundingClientRect(), t = moch.d.querySelector('.qw-title'), q = t && t.getBoundingClientRect(); return [[r.left + 14, r.top + r.height / 2], q ? [q.left + 8, q.top + q.height / 2] : [r.left + 14, r.top + 40], [r.right - 14, r.top + r.height / 2]].some(([x, y]) => { const e = document.elementsFromPoint(x, y).find(e => e !== host); return e && !moch.d.contains(e) && !e.contains(moch.d); }); }
   function limparCamada() { if (camadaTxt) { camadaTxt = ''; camada.textContent = ''; dica = null; dicaPresa = false; } }
   function marcarMochila() {
-    toasts.classList.toggle('lado', aberto || !!moch);
+    ladoToasts();
     if (!moch || !moch.d.isConnected || !moch.d.getClientRects().length || !G.cfg.marcarMochila || aberto || edicao || !time.length || mochilaCoberta()) { limparCamada(); return; }
     const dr = moch.d.getBoundingClientRect(), tit = moch.d.querySelector('.qw-title'), meta = moch.d.querySelector('.qw-window-meta'), tr = tit && tit.getBoundingClientRect(), fimT = tit && tit.lastElementChild ? tit.lastElementChild.getBoundingClientRect().right : dr.left + 190;
     const dir = meta ? meta.getBoundingClientRect().left : dr.right - 130, p = planoTime(), larg = time.length * 78 + 270, cabe = dir - fimT > larg + 24, pinos = [], usados = new Set();
@@ -260,9 +262,93 @@
     if (foco1) { const e = edicao.querySelector(`[data-f="${foco1}"]`); if (e) e.focus({ preventScroll: true }); }
   }
 
+  // ---------- drops ----------
+  const quandoFoi = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${plural(Math.floor(m / 1440), 'dia', 'dias')}`; };
+  // O que fazer com o item que caiu, contando o que o time usa e o que já está na mochila.
+  function veredito(d) {
+    const it = { id: d.id, l: d.l, r: 0, min: 0, f: 0 }, g = grupoDe(time.map(c => c.id)), outro = modo() === 'farm' ? 'poder' : 'farm', nomes = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '');
+    if (g.length) for (const m of [modo(), outro]) {
+      const x = M.arrumarTime(I, g, [...(G.bolsa || []), it], m, 2).passos.find(x => x.it && chaveIt(x.it) === chaveIt(it));
+      if (x) return { t: 'ponha', champ: x.champ, x, m, tit: `Ponha em ${C[x.champ].n}`, txt: `${x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'}. ${m === 'farm' ? sinal(x.farm) + ' farmando' : sinal(x.poder) + ' de Poder'}.` };
+    }
+    const usa = c => C[c].p.some(p => p.s.includes(d.id) || (p.ini || []).includes(d.id)), meus = time.filter(c => usa(c.id)).map(c => C[c.id].n), outros = Object.keys(C).filter(c => usa(c) && !time.some(x => x.id === c)).map(c => C[c].n);
+    if (meus.length) return { t: 'guarde', tit: 'Guarde', txt: `Faz parte da build de ${nomes(meus)}. Agora ainda não supera o que você tem.` };
+    if (outros.length) return { t: 'sobra', tit: 'Seu time não usa', txt: `Serve para ${nomes(outros)}. Dá para anunciar no Mercado.` };
+    return { t: 'sobra', tit: 'Seu time não usa', txt: 'Veja o preço no Mercado antes de vender na loja.' };
+  }
+  const fila = []; let festaEl = null, festaFim = 0;
+  const ladoToasts = () => toasts.classList.toggle('lado', aberto || !!moch || !!festaEl);
+  function fecharFesta() { clearTimeout(festaFim); if (festaEl) festaEl.remove(); festaEl = null; ladoToasts(); setTimeout(() => proximaFesta(), 250); }
+  const janelaAberta = () => [...document.querySelectorAll('[role=dialog]')].some(d => d.getClientRects().length);
+  function proximaFesta() {
+    if (festaEl || !fila.length || document.hidden || edicao) return;
+    const varios = fila.length > 2, l = varios ? fila.splice(0) : [fila.shift()], d = l[0], x = I[d.id], v = varios ? null : veredito(d), pequena = G.cfg.festa === 'pequena' || aberto || janelaAberta() || innerHeight < 420;
+    const fechar = h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: fecharFesta }, '×'), rar = 'r-' + (/^S/.test(d.l) && !varios ? 's' : x.c);
+    const foto = h('div', { cl: 'premio' }, h('i', { cl: 'raios', 'aria-hidden': 'true' }), pequena ? null : Array.from({ length: 12 }, (_, i) => h('i', { cl: 'faisca', 'aria-hidden': 'true', st: { transform: `rotate(${i * 30 + 8}deg)`, animationDelay: 180 + i % 4 * 45 + 'ms' } })), h('img', { src: '/items/' + d.id + '.png', alt: '' }), h('b', { cl: 'letra' }, d.l));
+    const ver = bt('Ver drops', () => { fecharFesta(); abrir(true, 'drops'); });
+    if (varios) festaEl = h('div', { cl: 'festa varios r-l' + (pequena ? ' mini' : '') }, fechar, h('div', { cl: 'dados' }, h('div', { cl: 'peq ouro' }, l.some(y => y.fora) ? 'Enquanto você estava fora' : 'Um atrás do outro'), h('div', { cl: 'nome' }, `Caíram ${l.length} itens`), h('div', { cl: 'grade' }, l.slice(0, 12).map(y => h('span', { cl: 'vaga', title: `${I[y.id].n} ${y.l}` }, fotoItem(y.id), h('b', {}, y.l)))), h('div', { cl: 'lin quebra' }, ver)));
+    else festaEl = h('div', { cl: 'festa ' + rar + (pequena ? ' mini' : '') }, fechar, foto, h('div', { cl: 'dados' },
+      h('div', { cl: 'peq quemFoi' }, d.c && C[d.c] ? [retrato(d.c), h('span', {}, `${C[d.c].n} achou${x.c === 'l' ? ' um lendário' : ''}`)] : x.c === 'l' ? 'Lendário' : 'Épico'), h('div', { cl: 'nome' }, x.n),
+      h('div', { cl: 'conselho v-' + v.t }, v.champ ? retrato(v.champ) : null, h('div', { cl: 'cresce' }, h('b', {}, v.tit), h('div', { cl: 'peq' }, v.txt))),
+      h('div', { cl: 'lin quebra' }, ver)));
+    festaEl.setAttribute('role', 'status'); raiz.append(festaEl); ladoToasts(); if (G.cfg.festaSom && !varios) tocar(x.c === 'l');
+    const ms = varios ? 15000 : pequena ? 8000 : 11000, armar = () => { clearTimeout(festaFim); festaFim = setTimeout(fecharFesta, ms); }; armar(); festaEl.addEventListener('pointerenter', () => clearTimeout(festaFim)); festaEl.addEventListener('pointerleave', armar);
+  }
+  document.addEventListener('visibilitychange', () => setTimeout(proximaFesta, 600));
+  function tocar(lendario) {
+    try { const a = new AudioContext(), v = a.createGain(); v.connect(a.destination); v.gain.value = .05; (lendario ? [523, 659, 784, 1047] : [659, 784]).forEach((f, i) => { const o = a.createOscillator(); o.type = 'square'; o.frequency.value = f; o.connect(v); o.start(a.currentTime + i * .11); o.stop(a.currentTime + i * .11 + .1); }); setTimeout(() => a.close(), 1200); } catch (e) { /* o navegador só libera som depois do primeiro clique */ }
+  }
+  const querFesta = d => G.cfg.festa !== 'nao' && (I[d.id].c === 'l' || G.cfg.festaEpico) && S.LETRAS.indexOf(d.l) >= S.LETRAS.indexOf(G.cfg.festaMin);
+  async function caiu(d) {
+    if (SENT_DROPS.repetido(G.drops, d)) return; G.drops = [d, ...G.drops].slice(0, 400); if (lider) salvar('drops'); if (!querFesta(d)) return;
+    // fora da tela, o Windows avisa; a festa espera a pessoa voltar
+    if (document.hidden && lider && G.cfg.avisoWindows && ok()) { const v = veredito(d); try { await chrome.runtime.sendMessage({ t: 'notificar', id: 'd:' + d.em, titulo: `${I[d.id].n} ${d.l}${d.c && C[d.c] ? ' · ' + C[d.c].n : ''}`, texto: `${v.tit}. ${v.txt}`, item: d.id, ir: 'drops', windows: true, foto: await fotoGrande(d.id), som: G.cfg.som }); } catch (e) { /* a festa ainda aparece na volta */ } }
+    fila.push(document.hidden ? { ...d, fora: 1 } : d); proximaFesta();
+  }
+  // O jogo cria o cartão e tira 12 s depois. O observador vê mesmo com a aba escondida.
+  const vistos = new WeakSet(); let olhando = null;
+  const olheiro = new MutationObserver(() => lerCartoes());
+  function lerCartoes() {
+    for (const e of document.querySelectorAll('.drop-notices .dn-card')) {
+      if (vistos.has(e)) continue; const d = SENT_DROPS.lerCartao(e, I, PORNOME, S.simples); if (!d) continue; vistos.add(e); if (I[d.id].c !== 'l' && I[d.id].c !== 'e') continue;
+      const c = time.find(x => x.id === d.c); caiu({ ...d, em: Date.now(), z: c ? c.zona : '' });
+    }
+  }
+  function vigiarDrops() { const a = document.querySelector('.drop-notices'); if (a !== olhando) { olheiro.disconnect(); olhando = a; if (a) olheiro.observe(a, { childList: true, subtree: true }); } lerCartoes(); }
+
+  // ---------- faxina no Lojista ----------
+  // Diz o que dá para vender sem medo. Lendário, trancado, refinado, letra A ou mais e o que o time usa ficam sempre de fora.
+  let faxTxt = '', fax = null;
+  const faxCamada = h('div'); raiz.insertBefore(faxCamada, toasts);
+  const lojista = () => [...document.querySelectorAll('[role=dialog][aria-label="Lojista"]')].find(d => d.getClientRects().length);
+  function reservados() {
+    const g = grupoDe(time.map(c => c.id)), n = new Map(); if (!g.length || !G.bolsa) return n;
+    for (const m of ['farm', 'poder']) { const c = new Map(); for (const x of M.arrumarTime(I, g, G.bolsa, m, 1).passos) if (x.it) c.set(chaveIt(x.it), (c.get(chaveIt(x.it)) || 0) + 1); for (const [k, v] of c) n.set(k, Math.max(v, n.get(k) || 0)); }
+    return n;
+  }
+  let resFeito = null;
+  function faxina(itens) {
+    const k = JSON.stringify([bolsaTxt, G.veste, time.map(c => [c.id, c.nivel])]); if (!resFeito || resFeito.k !== k) resFeito = { k, n: reservados(), b: doTime() };
+    return M.limpeza(I, itens, resFeito.n, resFeito.b);
+  }
+  function marcarLoja() {
+    const d = lojista(), some = () => { if (faxTxt) { faxTxt = ''; faxCamada.textContent = ''; } fax = null; }; if (!d || !G.cfg.faxina || aberto || edicao || !time.length) return some();
+    const sl = [...d.querySelectorAll('.it-slot')].filter(cheio).map(b => ({ b, it: lerSlot(b) })); if (!sl.length) return some();
+    const dr = d.getBoundingClientRect(), topoE = document.elementsFromPoint(dr.left + dr.width / 2, dr.top + 24).find(e => e !== host); if (topoE && !d.contains(topoE) && !topoE.contains(d)) return some(); // outra janela por cima
+    const conhe = sl.filter(x => x.it), v = faxina(conhe.map(x => x.it)); conhe.forEach((x, i) => { x.v = v[i]; }); fax = { d, sl: conhe };
+    const vender = conhe.filter(x => x.v === 'vender'), ver = conhe.filter(x => x.v === 'ver'), falta = time.some(c => !G.veste[c.id]) || !G.bolsa, pinos = [];
+    for (const x of [...vender, ...ver]) { const r = x.b.getBoundingClientRect(), e = r.width && document.elementsFromPoint(r.left + r.width / 2, r.top + r.height - 5).find(e => e !== host); if (e && (x.b === e || x.b.contains(e))) pinos.push([x.v, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]); }
+    const tit = d.querySelector('.qw-title') || d, fimT = tit === d ? dr.left + 150 : (() => { const g = document.createRange(); g.selectNodeContents(tit); return g.getBoundingClientRect().right; })(), cabe = dr.width > 900;
+    const t = JSON.stringify([pinos, vender.length, ver.length, falta, Math.round(fimT), Math.round(dr.top), cabe]); if (t === faxTxt) return; faxTxt = t; faxCamada.textContent = '';
+    for (const [q, x, y, w, a] of pinos) faxCamada.append(h('div', { cl: 'loja ' + q, 'aria-hidden': 'true', st: { left: x + 'px', top: y + 'px', width: w + 'px', height: a + 'px' } }, h('b', {}, q === 'vender' ? '$' : '?')));
+    const tr = tit.getBoundingClientRect(), f = h('div', { cl: 'tira loj' + (cabe ? '' : ' baixo'), role: 'group', 'aria-label': 'Faxina da mochila' }, falta ? h('span', { cl: 'peq recado' }, 'Abra a mochila (I) e passe pelos campeões para eu saber o que guardar') : [h('span', { cl: 'legenda' }, h('b', { cl: 'ch vender' }, '$'), `${vender.length} para vender`), ver.length ? h('span', { cl: 'legenda' }, h('b', { cl: 'ch ver' }, '?'), `${ver.length} para ver o preço`) : null]);
+    if (cabe) { f.style.left = fimT + 18 + 'px'; f.style.top = (tit === d ? dr.top + 12 : tr.top + tr.height / 2 - 21) + 'px'; } faxCamada.append(f);
+  }
+
+
   // ---------- avisos ----------
   function toast(titulo, texto, item, ir) {
-    toasts.classList.toggle('lado', aberto || !!moch);
+    ladoToasts();
     const e = h('div', { cl: 'toast' }, item ? fotoItem(item) : null, h('div', { cl: 'cresce' }, h('div', { cl: 'tit' }, titulo), h('div', { cl: 'peq' }, texto)), ir ? bt('Ver', () => { e.remove(); abrir(true, ir); }) : null, h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar aviso', onclick: () => e.remove() }, '×'));
     toasts.append(e); while (toasts.children.length > 2) toasts.firstChild.remove(); const some = () => setTimeout(() => e.remove(), 12000);
     // Com o jogo escondido, o aviso espera a pessoa voltar.
@@ -323,9 +409,11 @@
     const sem = time.filter(c => !G.arv[c.id]).map(c => C[c.id].n);
     if (sem.length) a.push([`Abra a árvore de ${sem.join(', ')} uma vez`, 'Ponha o campeão em foco e aperte K. A Sentinela lê os pontos que você já gastou.']);
     const hp = horasDePocao(); if (pocoes === 0) a.push(['Sem poção de vida', 'Compre no Lojista, na Fonte. O campeão pode morrer e parar.']); else if (pocoes !== null && (pocoes < G.cfg.pocaoMin || hp !== null && hp < 2)) a.push(['Poções de vida acabando', `Restam ${pocoes}` + (hp !== null ? `, para cerca de ${S.tempo(hp * 3600e3)}.` : '.')]);
+    const lo = G.lota; if (lo && lo.t && lo.u / lo.t >= .92) { const n = G.bolsa && !time.some(c => !G.veste[c.id]) ? faxina(G.bolsa).filter(x => x === 'vender').length : 0; a.push([lo.u >= lo.t ? 'Mochila cheia' : 'Mochila quase cheia', `${lo.u} de ${lo.t} na última vez que você abriu.` + (n ? ` ${plural(n, 'item fraco pode', 'itens fracos podem')} ser vendido${n === 1 ? '' : 's'}: abra o Lojista, aba Vender, que eu mostro quais.` : '')]); }
     const pt = planoTime(); if (pt && pt.passos.length) a.push([`${plural(pt.passos.length, 'troca de item melhora', 'trocas de item melhoram')} o time`, 'Veja na aba Mochila o que tirar e o que pôr.']);
     return a;
   };
+  const demoFesta = () => { const l = Object.keys(I).filter(k => I[k].c === 'l'); abrir(false); fila.push({ id: l[Math.floor(Math.random() * l.length)], l: 'A', c: foco ? foco.id : '', em: Date.now(), teste: 1 }); proximaFesta(); };
   const DIARIO = [['voto', 'Votar no TopIdle', '+50% de XP por 4 h'], ['premio', 'Prêmio diário', 'Diário (J), aba Hoje'], ['missoes', 'Missões diárias', '10 pontos cada; 100 na semana dão Moeda Hextech'], ['desafios', 'Desafios', 'viram à meia-noite']];
   const trocarModo = () => { G.cfg.modoMoch = modo() === 'farm' ? 'poder' : 'farm'; salvar('cfg'); pintar(); };
   const TELAS = {
@@ -333,7 +421,9 @@
       if (!foco) return [h('h3', {}, 'Procurando seu campeão'), h('p', {}, 'Entre no jogo e deixe o time aparecer na tela. Se continuar assim, aperte F5.')];
       const pl = plano(foco.id, foco.nivel), z = S.zonaIdeal(foco.nivel), pz = S.proximaZona(foco.nivel), dia = S.diaJogo(Date.now()), av = avisosAgora(), agora = Date.now();
       if (G.lista.dia !== dia) G.lista = { dia };
-      return [h('div', { cl: 'lin' }, retrato(foco.id), h('div', { cl: 'cresce' }, h('h2', {}, `${pl.ch.n}, nível ${foco.nivel}`), h('div', { cl: 'fraco' }, `${livres} ${livres === 1 ? 'ponto livre' : 'pontos livres'} · ${foco.zona || foco.estado || 'na Fonte'}`)), bt('Ver build', () => { champBuild = foco.id; ir('build'); })),
+      const pt = planoTime(), novo = G.nov !== VERSAO ? h('div', { cl: 'passo novo' }, h('div', { cl: 'lin entre' }, h('div', { cl: 'tit' }, 'Novo na ' + VERSAO), bt('Entendi', () => { G.nov = VERSAO; salvar('nov'); pintar(); })), h('ul', { cl: 'pontos' }, T.novo.map(x => h('li', {}, x))), h('div', { cl: 'lin', st: { marginTop: '10px' } }, bt('Ver a festa do lendário', () => demoFesta(), { cl: 'bt cheio' }))) : null;
+      const cartas = time.length > 1 ? h('div', { cl: 'time' }, time.map(c => { const q = pt && pt.quem.find(q => q.champ === c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: c.cacando ? '' : 'parado', 'aria-label': `Ver a build de ${C[c.id].n}`, onclick: () => { champBuild = c.id; ir('build'); } }, retrato(c.id), h('span', { cl: 'cresce' }, h('span', { cl: 'lin entre' }, h('b', { cl: 'corta' }, C[c.id].n), h('span', { cl: 'ouro num' }, 'Nv ' + c.nivel)), h('span', { cl: 'peq corta ' + (c.cacando ? 'fraco' : 'ruim') }, c.cacando ? c.zona || 'Caçando' : c.estado || 'Parado'), h('span', { cl: 'peq corta' }, G.xph[c.id] ? h('span', { cl: 'verde num' }, `${S.curto(G.xph[c.id])} XP/h`) : null, G.xph[c.id] && n ? ' · ' : null, n ? h('span', { cl: 'ouro' }, plural(n, 'troca', 'trocas')) : null))); })) : null;
+      return [novo, cartas, h('div', { cl: 'lin' }, retrato(foco.id), h('div', { cl: 'cresce' }, h('h2', {}, `${pl.ch.n}, nível ${foco.nivel}`), h('div', { cl: 'fraco' }, `${livres} ${livres === 1 ? 'ponto livre' : 'pontos livres'} · ${foco.zona || foco.estado || 'na Fonte'}`)), bt('Ver build', () => { champBuild = foco.id; ir('build'); })),
         cartaoPasso(foco.id, pl, livres),
         h('p', { cl: 'peq fraco' }, `Caminho ${pl.ch.p[pl.i].n}. ${porque(pl)}${pl.lida ? '' : ' Pontos supostos: abra a árvore (K) uma vez para eu ler os seus.'}`),
         h('h3', {}, 'Para olhar'), av.length ? av.map(x => h('div', { cl: 'aviso' }, h('div', {}, h('b', {}, x[0]), h('div', { cl: 'peq fraco' }, x[1])))) : h('p', { cl: 'fraco' }, 'Tudo certo com o time.'),
@@ -370,6 +460,15 @@
           so.resto.length ? h('details', {}, h('summary', {}, `Pode vender ou derreter: ${so.resto.length}`), h('ul', { cl: 'lista' }, so.resto.map(y => linha(y, '')))) : null, h('p', { cl: 'peq fraco' }, 'Antes de vender um lendário na loja, veja quanto ele vale no Mercado do jogo.')] : null,
         h('h3', {}, 'Outros campeões'), h('p', { cl: 'peq fraco' }, 'Para quando você trocar o time. Toque em um para ver.'), h('div', { cl: 'campeoes', st: { margin: '8px 0' } }, outros.map(k => h('button', { type: 'button', 'aria-pressed': String(k === outroMoch), 'aria-label': C[k].n, title: C[k].n, onclick: () => { outroMoch = k; pintar(); } }, retrato(k)))), outroMoch && outros.includes(outroMoch) ? h('section', { cl: 'cartao' }, h('div', { cl: 'lin' }, retrato(outroMoch), h('div', { cl: 'tit' }, C[outroMoch].n)), explica(outroMoch)) : null,
         h('p', { cl: 'peq fraco', st: { marginTop: '12px' } }, 'É estimativa minha, feita com os números da wiki. Confirme o farm no Hunt Analyzer (H).')];
+    }],
+    drops: ['Drops', () => {
+      const r = SENT_DROPS.resumo(G.drops, I, Date.now(), S.diaJogo), l = G.drops.filter(x => filtroDrop === 't' || I[x.id].c === filtroDrop), max = r.porChamp.length ? r.porChamp[0][1] : 1, limpa = bt('Apagar histórico', () => { if (limpa.dataset.s) { G.drops = []; salvar('drops'); pintar(true); } else { limpa.dataset.s = 1; limpa.textContent = 'Apagar mesmo?'; } });
+      return [h('div', { cl: 'placar' }, [[r.hoje, 'hoje'], [r.semana, 'em 7 dias'], [r.total, 'no total']].map(([n, t]) => h('div', {}, h('b', {}, n), h('span', { cl: 'peq fraco' }, t)))), h('p', { cl: 'fraco' }, r.total ? `Lendários que caíram com a Sentinela ligada. O último foi ${quandoFoi(r.ultimo)}.` : 'Quando cair um lendário, ele aparece aqui.'),
+        r.porChamp.length ? [h('h3', {}, 'Quem mais acha'), h('ul', { cl: 'lista' }, r.porChamp.slice(0, 5).map(([c, n]) => h('li', { cl: 'lin' }, C[c] ? retrato(c) : null, h('div', { cl: 'cresce' }, h('div', {}, C[c] ? C[c].n : c), h('div', { cl: 'barra' }, h('i', { st: { width: n / max * 100 + '%' } }))), h('b', { cl: 'pt' }, n))))] : null,
+        h('div', { cl: 'lin quebra', st: { margin: '18px 0 6px' } }, [['l', 'Lendários'], ['e', 'Épicos'], ['t', 'Todos']].map(([k, n]) => bt(n, () => { filtroDrop = k; pintar(true); }, { 'aria-pressed': String(filtroDrop === k) }))),
+        l.length ? h('ul', { cl: 'lista' }, l.slice(0, 60).map(x => h('li', { cl: 'lin' }, fotoItem(x.id), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x.id].c }, `${I[x.id].n} ${x.l}`), h('div', { cl: 'peq fraco' }, [x.c && C[x.c] ? C[x.c].n : '', x.z].filter(Boolean).join(' · '))), h('span', { cl: 'peq fraco num' }, quandoFoi(x.em))))) : h('p', { cl: 'fraco' }, 'Nada nesta lista ainda.'),
+        h('div', { cl: 'lin quebra', st: { marginTop: '16px' } }, bt('Ver como é a festa', () => demoFesta()), G.drops.length ? limpa : null),
+        h('p', { cl: 'peq fraco', st: { marginTop: '10px' } }, 'Eu leio o cartão que o jogo mostra no canto. Nas Configurações do jogo, “Avisar item raro” precisa estar em Épico ou melhor, ou em Lendário.')];
     }],
     itens: ['Itens', () => {
       const res = h('div'), listar = () => {
@@ -427,11 +526,14 @@
     ajustes: ['Ajustes', () => {
       const liga = (k, n, d) => h('label', { cl: 'cfg' }, h('span', {}, n, d ? h('small', {}, d) : null), h('input', { type: 'checkbox', checked: G.cfg[k], onchange: e => { G.cfg[k] = e.target.checked; salvar('cfg'); } }));
       const num = (k, n, d, min, max) => h('label', { cl: 'cfg' }, h('span', {}, n, d ? h('small', {}, d) : null), h('input', { type: 'number', value: G.cfg[k], min, max, st: { width: '120px' }, onchange: e => { const v = Math.max(min, Math.min(max, Math.round(+e.target.value) || min)); G.cfg[k] = v; e.target.value = v; salvar('cfg'); } }));
+      const escolha = (k, n, d, l) => h('label', { cl: 'cfg' }, h('span', {}, n, d ? h('small', {}, d) : null), h('select', { onchange: e => { G.cfg[k] = e.target.value; salvar('cfg'); raiz.dataset.cor = G.cfg.cor; } }, l.map(([v, t]) => { const o = h('option', { value: v }, t); if (G.cfg[k] === v) o.selected = true; return o; })));
       const st = h('p', { cl: 'peq', role: 'status' });
       return [h('h3', {}, 'Avisos'), liga('avisoWindows', 'Notificações no Windows', 'Aparecem quando o jogo não está na tela. Desligado: só dentro do jogo'), liga('som', 'Som nos avisos do Windows'),
         h('div', { cl: 'lin quebra', st: { margin: '10px 0' } }, [['Testar no jogo', false], ['Testar no Windows', true]].map(([nome, sistema]) => bt(nome, async () => { st.textContent = 'Enviando…'; const r = await avisar('a:teste:' + Date.now(), 'Aviso de teste', 'É assim que a Sentinela avisa.', null, 'agora', sistema); st.textContent = r && r.noJogo ? 'Apareceu aqui no jogo.' : r && r.ok ? 'Enviada ao Windows. Se não apareceu, libere o navegador nas notificações do Windows e desligue o Não incomodar.' : 'Falhou: ' + (r && r.erro || 'sem resposta'); }))), st,
         h('p', { cl: 'peq fraco' }, 'Avisos do mercado: desativados por enquanto, até os admins do jogo responderem.'),
-        h('h3', {}, 'Caçada'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
+        h('h3', {}, 'Quando cair um lendário'), escolha('festa', 'Festa na tela', 'Mostra o item, quem achou e o que fazer com ele', [['grande', 'Grande'], ['pequena', 'Pequena'], ['nao', 'Desligada']]), escolha('festaMin', 'A partir da letra', '', S.LETRAS.map(l => [l, l])), liga('festaEpico', 'Festejar épicos também'), liga('festaSom', 'Musiquinha da Sentinela', 'O jogo já tem o som dele em Configurações'), h('div', { cl: 'lin', st: { margin: '10px 0' } }, bt('Ver como fica', () => demoFesta())),
+        h('h3', {}, 'Visual'), escolha('cor', 'Cor da Sentinela', '', [['ouro', 'Dourado'], ['azul', 'Azul'], ['lilas', 'Lilás'], ['coral', 'Coral']]),
+        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
         h('h3', {}, 'Cópia de segurança'), h('div', { cl: 'lin quebra' }, bt('Copiar meus ajustes', async e => { const { cfg, fav, caminho, notas, ui, chat } = G; try { await navigator.clipboard.writeText(JSON.stringify({ sentinela: 1, cfg, fav, caminho, notas, ui, chat })); e.target.textContent = 'Copiado'; } catch (x) { e.target.textContent = 'Não consegui copiar'; } }), h('input', { type: 'text', placeholder: 'Cole aqui para restaurar', 'aria-label': 'Restaurar ajustes', cl: 'cresce', onchange: e => { try { const j = JSON.parse(e.target.value); if (j.sentinela !== 1) throw 0; aplicar(j); salvar('cfg', 'fav', 'caminho', 'notas', 'ui', 'chat'); pintar(true); } catch (x) { e.target.value = ''; e.target.placeholder = 'Texto inválido'; } } })),
         h('p', { cl: 'peq fraco', st: { marginTop: '16px' } }, 'A Sentinela só lê a tela e muda o visual dela. Não clica em nada do jogo, não equipa, não compra, não gasta pontos e não envia nada para fora.')];
     }]
@@ -440,40 +542,43 @@
     if (j.cfg) { G.cfg = S.limpaCfg(PADRAO, j.cfg); }
     if (j.fav && typeof j.fav === 'object') G.fav = Object.fromEntries(Object.keys(j.fav).filter(k => I[k] && j.fav[k]).map(k => [k, 1]));
     if (j.caminho && typeof j.caminho === 'object') G.caminho = Object.fromEntries(Object.entries(j.caminho).filter(([k, v]) => C[k] && [0, 1, 2].includes(v)));
-    if (j.ui) G.ui = SENT_TELA.limpar(j.ui); if (j.chat) G.chat = SENT_CHAT.limpar(j.chat); if (!['farm', 'poder'].includes(G.cfg.modoMoch)) G.cfg.modoMoch = 'farm';
+    if (j.ui) G.ui = SENT_TELA.limpar(j.ui); if (j.chat) G.chat = SENT_CHAT.limpar(j.chat); for (const [k, l] of [['modoMoch', ['farm', 'poder']], ['festa', ['grande', 'pequena', 'nao']], ['festaMin', S.LETRAS], ['cor', ['ouro', 'azul', 'lilas', 'coral']]]) if (!l.includes(G.cfg[k])) G.cfg[k] = PADRAO[k]; raiz.dataset.cor = G.cfg.cor;
     if (typeof j.notas === 'string') G.notas = j.notas;
   }
+  const FIGURA = { agora: 'compass', build: 'bolt', mercado: 'scales', mochila: '/ui/icons/bag.png', drops: 'star', itens: 'album', jornada: 'world_map', forja: 'anvil', dicas: 'question', interface: 'scroll_icon', chat: 'chat', ajustes: 'gear' };
+  const figura = k => h('img', { cl: 'fig', src: FIGURA[k][0] === '/' ? FIGURA[k] : `/ui/qw/Icons/${FIGURA[k]}.png`, alt: '' });
   const ir = k => { aba = k; pintar(true); };
   function pintar(topoDaTela) {
     if (!aberto) return;
     const y = corpo.scrollTop;
-    menu.textContent = ''; for (const k in TELAS) menu.append(h('button', { type: 'button', 'aria-current': k === aba ? 'page' : false, onclick: () => ir(k) }, TELAS[k][0]));
-    sub.textContent = foco ? `${C[foco.id].n} Nv ${foco.nivel}` : '';
+    menu.textContent = ''; for (const k in TELAS) menu.append(h('button', { type: 'button', 'aria-current': k === aba ? 'page' : false, cl: k === 'itens' || k === 'interface' ? 'sep' : false, onclick: () => ir(k) }, figura(k), TELAS[k][0]));
+    sub.textContent = ''; if (foco) sub.append(retrato(foco.id), `${C[foco.id].n} Nv ${foco.nivel}`); raiz.dataset.cor = G.cfg.cor;
     let f; try { f = TELAS[aba][1](); } catch (e) { console.error('[Sentinela]', e); f = [h('p', { cl: 'ruim' }, 'Esta tela falhou ao abrir. As outras continuam funcionando.'), h('p', { cl: 'peq fraco' }, String(e && e.message))]; }
     corpo.textContent = ''; corpo.append(...[f].flat(9).filter(Boolean)); corpo.scrollTop = topoDaTela ? 0 : y; assinatura = assinar();
   }
   let assinatura = '';
-  const assinar = () => [aba, foco && foco.id, foco && foco.nivel, livres, foco && JSON.stringify(G.arv[foco.id]), time.map(c => c.id + c.nivel + c.zona + c.cacando).join(), aba === 'mochila' ? bolsaTxt + JSON.stringify(G.veste) + modo() : ''].join('|');
+  const assinar = () => [aba, foco && foco.id, foco && foco.nivel, livres, foco && JSON.stringify(G.arv[foco.id]), time.map(c => c.id + c.nivel + c.zona + c.cacando).join(), aba === 'mochila' ? bolsaTxt + JSON.stringify(G.veste) + modo() : '', aba === 'drops' || aba === 'agora' ? G.drops.length + '/' + (G.lota ? G.lota.u : '') + G.nov : ''].join('|');
 
   // ---------- relógio ----------
   let ultimoDia = S.diaJogo(Date.now());
   function tique() {
     if (!vivo) return;
-    if (!ok()) { vivo = false; clearInterval(t1); clearInterval(t2); marcas.textContent = ''; camada.textContent = ''; if (edicao) edicao.remove(); toast('Sentinela atualizada', 'Aperte F5 para voltar a usar.'); return; }
+    if (!ok()) { vivo = false; clearInterval(t1); clearInterval(t2); marcas.textContent = ''; camada.textContent = ''; faxCamada.textContent = ''; olheiro.disconnect(); if (edicao) edicao.remove(); toast('Sentinela atualizada', 'Aperte F5 para voltar a usar.'); return; }
     if (!host.isConnected) document.documentElement.append(host);
     try { lerTela(); } catch (e) { console.error('[Sentinela] leitura', e); }
     const at = sombra.activeElement, digitando = at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName);
     if (aberto && !digitando && assinar() !== assinatura) pintar();
     const dia = S.diaJogo(Date.now()); if (dia !== ultimoDia) { ultimoDia = dia; if (lider && G.cfg.avisoDia) avisar('a:dia', 'O dia virou', 'Missões, prêmio diário e voto liberados.', null, 'agora'); }
+    vigiarDrops(); proximaFesta();
   }
   let t1, t2;
   chrome.runtime.onMessage.addListener(m => { if (m && m.t === 'abrir') abrir(true, TELAS[m.aba] ? m.aba : 'agora'); else if (m && m.t === 'alternar') abrir(!aberto); else if (m && m.t === 'toast') toast(String(m.titulo), String(m.texto), I[m.item] ? m.item : null, TELAS[m.ir] ? m.ir : null); });
   chrome.storage.onChanged.addListener((mud, area) => { if (area !== 'local') return; for (const k in mud) if (k in G && mud[k].newValue !== undefined && mud[k].newValue !== null) { const e = ecos[k], pos = e ? e.indexOf(JSON.stringify(mud[k].newValue)) : -1; if (pos >= 0) { e.splice(0, pos + 1); continue; } if (k === 'ui' && edicao) continue; const n = mud[k].newValue; G[k] = k === 'ui' ? SENT_TELA.limpar(n) : k === 'chat' ? SENT_CHAT.limpar(n) : n; } });
   chrome.storage.local.get(Object.keys(G)).then(g => {
-    for (const k of ['arv', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole']) if (g[k]) G[k] = g[k]; aplicar(g);
+    for (const k of ['arv', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole', 'lota', 'nov']) if (g[k]) G[k] = g[k]; G.drops = SENT_DROPS.limpar(g.drops, I); if (!Object.keys(g).length) { G.nov = VERSAO; salvar('nov'); } aplicar(g);
     document.documentElement.append(host); arrumar();
     // Com duas abas do jogo abertas, só uma lê o mercado e avisa.
     navigator.locks.request('sentinela', () => { lider = true; return new Promise(() => {}); }).catch(() => { lider = true; });
-    tique(); t1 = setInterval(tique, 1000); t2 = setInterval(() => { try { marcar(); } catch (e) { marcas.textContent = ''; } try { if (!segura) tela.aplicar(G.ui); if (edicao) desenharEdicao(); } catch (e) { console.error('[Sentinela] interface', e); } try { chat.passar(G.chat); } catch (e) { console.error('[Sentinela] chat', e); } try { marcarMochila(); } catch (e) { camada.textContent = ''; console.error('[Sentinela] mochila', e); } }, 250);
+    tique(); t1 = setInterval(tique, 1000); t2 = setInterval(() => { try { marcar(); } catch (e) { marcas.textContent = ''; } try { if (!segura) tela.aplicar(G.ui); if (edicao) desenharEdicao(); } catch (e) { console.error('[Sentinela] interface', e); } try { chat.passar(G.chat); } catch (e) { console.error('[Sentinela] chat', e); } try { marcarLoja(); } catch (e) { faxCamada.textContent = ''; faxTxt = ''; console.error('[Sentinela] lojista', e); } try { marcarMochila(); } catch (e) { camada.textContent = ''; console.error('[Sentinela] mochila', e); } }, 250);
   });
 })();

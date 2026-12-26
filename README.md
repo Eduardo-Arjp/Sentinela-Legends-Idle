@@ -16,12 +16,15 @@ Para atualizar, troque os arquivos da pasta, clique na setinha de recarregar da 
 
 ## O que tem
 
+- **Lendário caiu:** uma festa na tela mostra o item, quem achou e o que fazer com ele. Com o jogo escondido, avisa no Windows.
+- **Drops:** histórico do que caiu, quando, onde e qual campeão mais acha.
+- **Lojista:** marca o que dá para vender sem medo e o que vale ver o preço antes. Quem vende é você.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
 - **Mochila:** o que tirar e o que pôr em cada campeão, para farmar ou para ter Poder, com o motivo. Quem troca os itens é você.
 - **Interface:** mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
 - **Chat:** tamanho da letra, transparência, palavras em destaque e mensagens escondidas.
 - **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto falta para o próximo nível, custo do refino e um guia por fase.
-- **Avisos:** campeão parado, poção acabando e pontos livres.
+- **Avisos:** campeão parado, poção acabando, mochila cheia e pontos livres.
 
 **Mercado: desativado por enquanto**, até os admins do jogo dizerem se uma extensão pode acompanhar os anúncios.
 

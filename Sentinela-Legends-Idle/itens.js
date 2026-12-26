@@ -343,7 +343,17 @@ const SENT_ITENS = (() => {
     });
     return { modo, passos, quem, sobra: [...naBolsa] };
   }
+  // O que dá para vender na loja sem medo: 'vender', 'ver' (olhe o preço antes) ou 'fica'. Na dúvida, fica.
+  function limpeza(I, itens, reservados, build, preco) {
+    const falta = new Map(reservados), ordem = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+    return itens.map(it => {
+      const x = I[it.id], k = it.id + '/' + it.l + '/' + it.r; if (!x || it.t || it.r > 0 || x.c === 'l' || !['b', 'e'].includes(x.c) || ordem.indexOf(it.l) < 0 || ordem.indexOf(it.l) >= 3) return 'fica';
+      if (falta.get(k) > 0) { falta.set(k, falta.get(k) - 1); return 'fica'; }
+      if (build.has(it.id)) return 'fica'; const p = preco ? preco(it) : null; if (p >= 15000) return 'ver';
+      return x.c === 'b' ? 'vender' : it.l === 'B' || p === null ? 'ver' : 'vender';
+    });
+  }
   const P = { d: .5, h: .15, r: .19, c: .37, v: .22, m: .02 };
-  return { CLS, F, P, bota, melhores, arrumarTime, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { CLS, F, P, bota, melhores, arrumarTime, limpeza, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;

@@ -13,7 +13,12 @@ Troque os arquivos da pasta pelos novos, clique na setinha de recarregar da Sent
 na página de extensões e aperte F5 no jogo. Seus ajustes continuam.
 
 O QUE TEM
-- Agora: próximo talento, avisos do time, tarefas do dia e relógio.
+- Lendário caiu! Festa na tela com o item, quem achou e o que fazer com ele. Com o
+  jogo escondido, avisa no Windows. Tamanho, letra mínima e som em Ajustes.
+- Drops: histórico do que caiu, quando, onde e qual campeão mais acha.
+- Lojista, aba Vender: $ marca o que dá para vender sem medo, e ? o que vale ver o
+  preço antes. Lendário, trancado, refinado e letra A ou mais nunca são marcados.
+- Agora: o time inteiro, próximo talento, avisos, tarefas do dia e relógio.
 - Build: 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500, com itens,
   façanhas e combos. Na árvore do jogo (K), os números 1, 2 e 3 mostram onde pôr.
 - Mochila (I): mostra quantas trocas cada campeão tem a fazer. Vermelho = tire.
