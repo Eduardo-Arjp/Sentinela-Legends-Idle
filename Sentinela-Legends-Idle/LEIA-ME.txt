@@ -1,9 +1,10 @@
 SENTINELA · Legends Idle
 ========================
 
-COMO INSTALAR (Chrome, Brave, Edge ou Opera)
+COMO INSTALAR (Chrome, Edge, Brave, Opera, Opera GX ou Vivaldi)
 1. Extraia o zip numa pasta que você não vai apagar.
-2. Abra chrome://extensions (no Brave, brave://extensions).
+2. Abra a página de extensões: chrome://extensions, edge://extensions,
+   brave://extensions, opera://extensions ou vivaldi://extensions.
 3. Ligue o "Modo do desenvolvedor".
 4. Clique em "Carregar sem compactação" e escolha a pasta Sentinela-Legends-Idle.
 5. Volte ao jogo e aperte F5. Aparece um botão com uma sentinela no canto esquerdo.
@@ -21,8 +22,9 @@ O QUE TEM
 - Agora: o time inteiro, próximo talento, avisos, tarefas do dia e relógio.
 - Build: 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500, com itens,
   façanhas e combos. Na árvore do jogo (K), os números 1, 2 e 3 mostram onde pôr.
-- Mochila (I): mostra quantas trocas cada campeão tem a fazer. Vermelho = tire.
-  Verde = ponha. Clique no retrato para ver o porquê. O botão "Farmar / Poder"
+- XP por hora do campeão em foco, sempre na tela. Arraste para mover.
+- Mochila (I): cada item mostra o retrato de todos que aproveitam. Passe o mouse nele
+  para ver quanto cada um ganha e por quê. Vermelho = tire. Verde = ponha. O botão "Farmar / Poder"
   escolhe o objetivo. Quem troca os itens é você.
   Passe uma vez por cada campeão com as setas ‹ › para ela ver o que ele usa.
 - Interface: mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.

@@ -151,12 +151,23 @@ var SENT = (function () {
   const limpaCfg = (padrao, c) => { const o = Object.assign({}, padrao); for (const k in padrao) if (c && typeof c[k] === typeof padrao[k]) o[k] = c[k]; return o; };
 
   // "Faca de Statikk, qualidade B, +1, trancado" + "/items/statikk-shiv.png"
+  // XP por hora medido pela barra do campeão. p: {k: zona, n: nível, cur, tot}. Soma o que entrou, mesmo passando de nível.
+  function anotarXp(h, p, agora) {
+    if (!h || h.k !== p.k || p.n < h.n || p.n > h.n + 1) return { ...p, ac: 0, l: [[agora, 0]] };
+    let g; if (p.n === h.n && p.tot === h.tot) g = p.cur - h.cur; else if (p.n > h.n && p.tot !== h.tot) g = h.tot - h.cur + p.cur; else return h; // nível e barra ainda não combinam: espera
+    const ac = h.ac + g, l = agora - h.l[h.l.length - 1][0] >= 5000 ? [...h.l, [agora, ac]].filter(x => agora - x[0] <= 600000) : h.l;
+    return { ...p, ac, l };
+  }
+  function ritmoXp(h) {
+    const a = h && h.l[0], b = h && h.l[h.l.length - 1]; if (!a || b[0] - a[0] < 60000 || b[1] <= a[1]) return null;
+    const v = (b[1] - a[1]) / (b[0] - a[0]) * 3600e3; return { v, ms: b[0] - a[0], falta: (h.tot - h.cur) / v * 3600e3 };
+  }
   function lerItem(rotulo, foto, itens, porNome) {
     const m = /^(.+?), qualidade (D|C|B|A|S|SS|SSS)(?=,|$)(.*)$/.exec(rotulo || ''); if (!m) return null;
     const f = /\/items\/([a-z0-9-]+)\.png/.exec(foto || ''), id = f && itens[f[1]] ? f[1] : porNome[simples(m[1])]; if (!id) return null;
     const r = /, \+(\d+)/.exec(m[3]), n = /Precisa do nível (\d+)/.exec(m[3]);
     return { id, l: m[2], r: r ? Math.min(10, +r[1]) : 0, min: n ? +n[1] : 0, ...(/, trancado/.test(m[3]) ? { t: 1 } : {}) };
   }
-  return { lerItem, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  return { lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;

@@ -3,9 +3,9 @@
   'use strict';
   if (window.__sentinela) return; window.__sentinela = true;
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, C = D.champs, I = D.itens;
-  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro' };
+  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, nov: '' };
-  const VERSAO = '2.1';
+  const VERSAO = '2.2';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -37,7 +37,7 @@
 
   const host = h('div', { id: 'sentinela-raiz' }); host.style.cssText = 'all:initial;position:fixed;z-index:2147483000;top:0;left:0';
   const sombra = host.attachShadow({ mode: 'open' }), raiz = h('div', { cl: 'raiz', lang: 'pt-BR' });
-  sombra.append(h('style', {}, SENT_CSS), raiz);
+  const folha = document.createElement('style'); folha.textContent = SENT_CSS; sombra.append(folha, raiz); // textContent: o Firefox barra nó de texto pela política da página
   // O que se digita ou clica aqui não vira atalho do jogo.
   for (const ev of ['keydown', 'keyup', 'keypress', 'pointerdown', 'mousedown', 'click', 'wheel']) host.addEventListener(ev, e => { if (ev === 'keydown' && e.key === 'Escape') { if (edicao) editar(false); else if (dicaPresa) { dicaPresa = false; fecharDica(); } else if (aberto) abrir(false); } e.stopPropagation(); });
   const selo = h('b', { hidden: true }), bolha = h('button', { cl: 'bolha', type: 'button', 'aria-label': 'Abrir a Sentinela', title: 'Sentinela (arraste para mover)' }, h('img', { src: SENT_ICONE, alt: '' }), selo);
@@ -45,7 +45,8 @@
   const corpo = h('main', { tabindex: '-1' }), menu = h('nav', { 'aria-label': 'Seções da Sentinela' }), sub = h('small');
   const topo = h('div', { cl: 'topo' }, h('h2', {}, 'Sentinela'), sub, h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: () => abrir(false) }, '×'));
   const painel = h('section', { cl: 'painel', role: 'dialog', 'aria-label': 'Sentinela', hidden: true }, topo, menu, corpo);
-  raiz.append(marcas, camada, toasts, bolha, painel);
+  const xpEl = h('button', { cl: 'xph', type: 'button', hidden: true, title: 'XP por hora dos últimos minutos. Arraste para mover, clique para ver quanto falta em cada nível.' }), xpH = {};
+  raiz.append(xpEl, marcas, camada, toasts, bolha, painel);
 
   const prende = (v, max) => Math.max(4, Math.min(v, Math.max(4, max)));
   function colocar(e, p, dx, dy) {
@@ -60,8 +61,8 @@
     alca.addEventListener('pointerup', fim); alca.addEventListener('pointercancel', fim);
     if (clique) alca.addEventListener('click', () => { if (!alvo.dataset.mexeu) clique(); });
   }
-  arrastavel(bolha, bolha, 'bolha', () => abrir(!aberto)); arrastavel(topo, painel, 'painel');
-  const arrumar = () => { colocar(bolha, G.pos.bolha, 12, 108); if (aberto) colocar(painel, G.pos.painel, (innerWidth - 660) / 2, 8); };
+  arrastavel(bolha, bolha, 'bolha', () => abrir(!aberto)); arrastavel(topo, painel, 'painel'); arrastavel(xpEl, xpEl, 'xp', () => abrir(true, 'jornada'));
+  const arrumar = () => { colocar(bolha, G.pos.bolha, 12, 108); if (!xpEl.hidden) colocar(xpEl, G.pos.xp, 66, 114); if (aberto) colocar(painel, G.pos.painel, (innerWidth - 660) / 2, 8); };
   addEventListener('resize', arrumar);
   function abrir(sim, qual) {
     if (qual) aba = qual; if (sim && edicao) editar(false); aberto = sim; painel.hidden = !sim; ladoToasts();
@@ -86,7 +87,21 @@
     // cartão do time aberto com o mouse: aproveita o XP por hora que o jogo mostra
     for (const b of cart) { const d = b.getAttribute('aria-describedby'), t = d && document.getElementById(d), x = t && /XP\/h[\s\S]{0,40}?\n\s*([\d.,]+\s*(?:mil|mi|bi)?)/i.exec(t.innerText || ''), c = S.lerCartao(b.getAttribute('aria-label'), C); if (x && c) { const v = S.numero(x[1]); if (v && v !== G.xph[c.id]) { G.xph[c.id] = v; salvar('xph'); } } }
     const oq = document.querySelector('[aria-label^="Mochila: "][aria-label$="de ouro"]'), on = oq && /^Mochila: ([\d.]+)/.exec(oq.getAttribute('aria-label')); ouro = on ? +on[1].replace(/\./g, '') : null;
-    anotarGole(); lerArvoreAberta(); lerMochila(); avisosDoTime(ant);
+    anotarGole(); medirXp(); lerArvoreAberta(); lerMochila(); avisosDoTime(ant);
+  }
+  // XP por hora do campeão em foco, sem abrir o Hunt Analyzer.
+  let xpSalvo = 0;
+  function medirXp() {
+    const e = foco && foco.cacando && document.querySelector('footer.hd svg[aria-label$=" XP"]'), m = e && /^([\d.]+) \/ ([\d.]+) XP$/.exec(e.getAttribute('aria-label')), n = x => +x.replace(/\./g, '');
+    if (m) { const a = Date.now(), x = xpH[foco.id] = S.anotarXp(xpH[foco.id], { k: foco.zona, n: foco.nivel, cur: n(m[1]), tot: n(m[2]) }, a), r = S.ritmoXp(x); if (r && r.ms >= 180000 && a - xpSalvo > 60000) { xpSalvo = a; G.xph[foco.id] = Math.round(r.v); salvar('xph'); } }
+    else if (foco && !foco.cacando) delete xpH[foco.id];
+    mostrarXp(!!m);
+  }
+  function mostrarXp(tem) {
+    const some = !tem || !G.cfg.xpTela || aberto || !!edicao || janelaAberta(); if (some) { xpEl.hidden = true; return; }
+    const r = S.ritmoXp(xpH[foco.id]), t = r ? [S.curto(Math.round(r.v)) + ' XP/h', r.falta < 360000e3 ? `nível ${foco.nivel + 1} em ${S.tempo(r.falta)}` : ''] : ['Medindo XP/h', 'leva 1 min'];
+    const k = foco.id + t.join('|'); if (xpEl.dataset.k !== k) { xpEl.dataset.k = k; xpEl.replaceChildren(retrato(foco.id), h('b', {}, t[0]), t[1] ? h('span', {}, t[1]) : ''); }
+    if (xpEl.hidden) { xpEl.hidden = false; colocar(xpEl, G.pos.xp, 66, 114); }
   }
   // Ritmo das poções: anota uma vez por minuto e recomeça quando a pessoa compra mais.
   function anotarGole() {
@@ -137,7 +152,7 @@
 
   // ---------- mochila ----------
   const janelaMochila = () => [...document.querySelectorAll('[role=dialog][aria-label^="Mochila"]')].find(d => d.getClientRects().length);
-  let moch = null, dica = null, bolsaTxt = '';
+  let moch = null, ultMoch = '', dica = null, bolsaTxt = '';
   const chaveIt = x => x.id + '/' + x.l + '/' + x.r;
   function lerSlot(b) { const f = b.querySelector('img[src*="/items/"]'); return S.lerItem(b.getAttribute('aria-label'), f && f.getAttribute('src'), I, PORNOME); }
   const cheio = b => /, qualidade /.test(b.getAttribute('aria-label') || ''); // tem item, mesmo que eu não o conheça
@@ -145,15 +160,19 @@
     const d = janelaMochila(); if (!d) { moch = null; return; }
     // a faixa só aparece no detalhe do item selecionado: guarda quando passa por ela
     const g = d.querySelector('.it-slot.it-big'), gi = g && lerSlot(g), fx = gi && /Faixa (\d+)/.exec((g.closest('.it-det') || g.parentElement.parentElement).innerText || '');
-    if (fx && G.faixas[chaveIt(gi)] !== +fx[1]) { G.faixas[chaveIt(gi)] = +fx[1]; salvar('faixas'); }
+    if (fx && G.faixas[chaveIt(gi)] !== +fx[1]) {
+      // duas peças iguais de faixas diferentes: fica a menor, senão a conta mudaria a cada clique
+      const copias = [...d.querySelectorAll('.it-eq .it-slot, .it-groups .it-slot')].map(lerSlot).filter(x => x && chaveIt(x) === chaveIt(gi)).length, f0 = G.faixas[chaveIt(gi)];
+      if (!f0 || copias < 2 || +fx[1] < f0) { G.faixas[chaveIt(gi)] = +fx[1]; salvar('faixas'); }
+    }
     const comFaixa = x => ({ ...x, f: G.faixas[chaveIt(x)] || 0 });
     const veste = [...d.querySelectorAll('.it-eq .it-slot')], slots = [...d.querySelectorAll('.it-groups .it-slot')].map(b => ({ b, it: lerSlot(b) })).filter(x => x.it).map(x => ({ b: x.b, it: comFaixa(x.it) }));
     const quem = /^(.+?) · Nv\.? *([\d.]+)/.exec(((d.querySelector('.it-who-mid b') || {}).textContent || '').trim()), id = quem && Object.keys(C).find(k => C[k].n === quem[1]);
-    if (id && veste.length) { const v = { n: +quem[2].replace(/\./g, ''), it: veste.map(lerSlot).filter(Boolean).map(comFaixa) }; if (veste.some(b => cheio(b) && !lerSlot(b))) v.x = 1; if (JSON.stringify(G.veste[id]) !== JSON.stringify(v)) { G.veste[id] = v; salvar('veste'); } }
+    if (id && veste.length) { const v = { n: +quem[2].replace(/\./g, ''), it: veste.map(lerSlot).filter(Boolean).map(comFaixa) }; if (veste.some(b => cheio(b) && !lerSlot(b))) v.x = 1; const igual = id !== ultMoch && ultMoch && G.veste[ultMoch] && v.it.length > 2 && JSON.stringify(G.veste[ultMoch].it) === JSON.stringify(v.it); ultMoch = id; /* nome novo com o boneco antigo: espera a próxima leitura */ if (!igual && JSON.stringify(G.veste[id]) !== JSON.stringify(v)) { G.veste[id] = v; salvar('veste'); } }
     // com um filtro do jogo ligado, só parte aparece: não troca a leitura completa por ela
     const lt = /Mochila · (\d+)\/(\d+)/.exec(d.innerText || ''), usados = lt ? +lt[1] : 0; if (lt && (!G.lota || G.lota.u !== usados || G.lota.t !== +lt[2])) { G.lota = { u: usados, t: +lt[2] }; salvar('lota'); }
     const inteira = slots.length >= usados;
-    if (slots.length ? inteira || !G.bolsa : !usados && G.bolsa) { const l = slots.map(x => x.it), t = JSON.stringify(l); if (t !== bolsaTxt) { bolsaTxt = t; G.bolsa = l; salvar('bolsa'); } }
+    if (slots.length ? inteira || !G.bolsa : !usados && G.bolsa) { const l = M.lembrar(G.bolsa, slots.map(x => x.it), quem ? +quem[2].replace(/\./g, '') : 0); slots.forEach((s, i) => { s.it = l[i]; }); const t = JSON.stringify(l); if (t !== bolsaTxt) { bolsaTxt = t; G.bolsa = l; salvar('bolsa'); } }
     moch = { d, slots, veste, id, inteira };
   }
   const contas = new Map();
@@ -167,7 +186,7 @@
   }
   const nomeIt = x => `${I[x.id].n} ${x.l}${x.r ? ' +' + x.r : ''}`, mesmo = (a, b) => a && b && chaveIt(a.it) === chaveIt(b.it);
   const modo = () => G.cfg.modoMoch === 'poder' ? 'poder' : 'farm', sinal = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%', plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-  const grupoDe = ids => ids.filter(id => G.veste[id] && !G.veste[id].x).map(id => ({ champ: id, ch: C[id], p: caminhoDe(id), nivel: nivelDe(id), usa: G.veste[id].it }));
+  const grupoDe = ids => ids.filter(id => G.veste[id] && !G.veste[id].x).map(id => ({ champ: id, ch: C[id], p: caminhoDe(id), nivel: nivelDe(id), usa: G.veste[id].it.map(x => ({ ...x, ok: nivelDe(id) })) }));
   // Plano do time: quem fica com o quê, sem prometer a mesma peça para dois.
   let planoFeito = null;
   function planoTime() {
@@ -176,20 +195,34 @@
     if (planoFeito && planoFeito.k === k && planoFeito.b === G.bolsa) return planoFeito.r;
     const r = { ...M.arrumarTime(I, g, G.bolsa, modo(), 2), faltam: time.map(c => c.id).filter(id => !G.veste[id]) }; planoFeito = { k, b: G.bolsa, r }; return r;
   }
-  const doPlano = id => { const p = planoTime(); return p && p.quem.find(q => q.champ === id) || null; };
-  function linhaTroca(x, n) {
+  // Plano de um campeão só: não depende de quem já foi lido, então não muda quando se passa de um para outro.
+  const sozinho = new Map();
+  function planoDe(id) {
+    const g = G.bolsa ? grupoDe([id]) : []; if (!g.length) return null;
+    const k = JSON.stringify([modo(), g[0].p, g[0].nivel, g[0].usa]), a = sozinho.get(id); if (a && a.k === k && a.b === G.bolsa) return a.r;
+    const p = M.arrumarTime(I, g, G.bolsa, modo(), 2), r = { ...p.quem[0], passos: p.passos }; sozinho.set(id, { k, b: G.bolsa, r }); return r;
+  }
+  const trocaCom = (q, it) => q && q.trocas.find(x => chaveIt(x.it) === chaveIt(it)), copiasDe = it => G.bolsa.filter(x => chaveIt(x) === chaveIt(it)).length;
+  const quemQuer = it => time.map(c => c.id).filter(id => trocaCom(planoDe(id), it));
+  const donosDe = it => { const p = planoTime(); return p ? p.quem.filter(q => trocaCom(q, it)).map(q => q.champ) : []; };
+  const juntaNomes = l => l.map(id => C[id].n).join(', ').replace(/, ([^,]*)$/, ' e $1');
+  function disputa(it, id) {
+    const l = quemQuer(it).filter(x => x !== id), n = copiasDe(it); if (!l.length || n > l.length) return '';
+    const d = donosDe(it); return d.includes(id) || !d.length ? `Também serve para ${juntaNomes(l)}${d.length ? ', mas rende mais aqui' : ''}.` : `Você só tem ${n}, e no time rende mais em ${juntaNomes(d)}.`;
+  }
+  function linhaTroca(x, n, nota) {
     return h('div', { cl: 'troca' }, n ? h('b', { cl: 'numero' }, n) : null,
       h('div', { cl: 'par' }, x.sai ? h('span', { cl: 'sai' }, fotoItem(x.sai.id)) : h('span', { cl: 'vago' }, 'vago'), h('span', { cl: 'seta', 'aria-hidden': 'true' }, '→'), h('span', { cl: 'entra' }, fotoItem(x.it.id))),
-      h('div', { cl: 'cresce' }, h('div', {}, x.sai ? ['Tire ', h('b', {}, nomeIt(x.sai)), ' e ponha '] : 'No espaço vago, ponha ', h('b', { cl: 'q-' + I[x.it.id].c }, nomeIt(x.it))), h('div', { cl: 'peq' }, x.por),
+      h('div', { cl: 'cresce' }, h('div', {}, x.sai ? ['Tire ', h('b', {}, nomeIt(x.sai)), ' e ponha '] : 'No espaço vago, ponha ', h('b', { cl: 'q-' + I[x.it.id].c }, nomeIt(x.it))), h('div', { cl: 'peq' }, x.por), nota ? h('div', { cl: 'peq ouro' }, nota) : null,
         h('div', { cl: 'peq num' }, h('span', { cl: x.farm >= 0 ? 'verde' : 'ruim' }, `${sinal(x.farm)} farmando`), ' · ', h('span', { cl: x.poder >= 0 ? 'ouro' : 'ruim' }, `${sinal(x.poder)} de Poder`))));
   }
   function trocasDe(id, botao) {
-    const q = doPlano(id);
+    const q = planoDe(id);
     if (!G.bolsa) return [h('p', { cl: 'fraco' }, 'Abra a Mochila (I) uma vez para eu ler seus itens.')];
     if (!q && G.veste[id]) return [h('p', { cl: 'fraco' }, 'Ele usa um item que ainda não conheço, então não arrisco comparar. O jogo deve ter ganhado itens novos.')];
     if (!q) return [h('p', { cl: 'fraco' }, 'Ainda não vi o que este campeão está usando. Na mochila, passe por ele com as setas ‹ ›.')];
     if (!q.trocas.length) return [h('p', { cl: 'verde' }, `Já está com o melhor para ${modo() === 'farm' ? 'farmar' : 'ter Poder'}. Nada da mochila supera.`)];
-    return [q.trocas.map((x, i) => linhaTroca(x, i + 1)), botao ? h('div', { cl: 'lin quebra', st: { marginTop: '8px' } }, h('span', { cl: 'peq fraco' }, `Junto: ${sinal(q.farm)} farmando, ${sinal(q.poder)} de Poder`)) : null];
+    return [q.trocas.map((x, i) => linhaTroca(x, i + 1, disputa(x.it, id))), botao ? h('div', { cl: 'lin quebra', st: { marginTop: '8px' } }, h('span', { cl: 'peq fraco' }, `Junto: ${sinal(q.farm)} farmando, ${sinal(q.poder)} de Poder`)) : null];
   }
   // Para quem está fora do time: não há o que equipar, só o que serviria.
   function linhaIt(x, rotulo, cor) { return h('div', { cl: 'mi' }, fotoItem(x.it.id), h('div', { cl: 'cresce' }, h('div', { cl: 'peq ' + cor }, rotulo), h('div', { cl: 'q-' + I[x.it.id].c }, h('b', {}, nomeIt(x.it))), h('div', {}, x.por), x.sai && x.pct ? h('div', { cl: 'peq fraco' }, `Tire ${nomeIt(x.sai)}.`) : null)); }
@@ -204,7 +237,14 @@
   function por(c, alvo) { camada.append(c); const r = alvo.getBoundingClientRect(), q = c.getBoundingClientRect(); c.style.left = prende(r.left, innerWidth - q.width - 8) + 'px'; c.style.top = (r.bottom + 8 + q.height > innerHeight && r.top > q.height + 8 ? r.top - q.height - 8 : prende(r.bottom + 8, innerHeight - q.height - 4)) + 'px'; dica = c; }
   function abrirDica(id, alvo) { fecharDica(); por(h('div', { cl: 'dica', role: 'tooltip' }, h('div', { cl: 'lin' }, retrato(id), h('div', { cl: 'tit cresce' }, C[id].n), h('span', { cl: 'peq fraco' }, 'Nv ' + nivelDe(id))), trocasDe(id, dicaPresa === id), dicaPresa === id ? null : h('p', { cl: 'peq fraco' }, 'Clique para fixar.')), alvo); }
   const fecharDica = () => { if (dica) dica.remove(); dica = null; };
-  const ouvinte = id => ({ onpointerenter: e => { if (e.pointerType !== 'touch' && !dicaPresa) abrirDica(id, e.currentTarget); }, onpointerleave: e => { if (e.pointerType !== 'touch' && !dicaPresa) fecharDica(); }, onclick: e => { const a = dicaPresa === id; dicaPresa = a ? false : id; if (a) fecharDica(); else abrirDica(id, e.currentTarget); } });
+  // Quem aproveita este item, quanto ganha e por quê.
+  function dicaDoItem(it, alvo) {
+    fecharDica(); const ids = quemQuer(it), n = copiasDe(it), d = donosDe(it); if (!ids.length) return;
+    por(h('div', { cl: 'dica', role: 'tooltip' }, h('div', { cl: 'lin' }, fotoItem(it.id), h('div', { cl: 'tit cresce q-' + I[it.id].c }, nomeIt(it))), h('p', { cl: 'peq fraco' }, `${modo() === 'farm' ? 'Para farmar' : 'Para ter Poder'}, serve para:`),
+      ids.map(id => { const x = trocaCom(planoDe(id), it); return h('div', { cl: 'mi' }, retrato(id), h('div', { cl: 'cresce' }, h('div', {}, h('b', {}, C[id].n), ids.length > n && d.includes(id) ? h('span', { cl: 'peq verde' }, ' · rende mais aqui') : null), h('div', { cl: 'peq num' }, h('span', { cl: x.farm >= 0 ? 'verde' : 'ruim' }, `${sinal(x.farm)} farmando`), ' · ', h('span', { cl: x.poder >= 0 ? 'ouro' : 'ruim' }, `${sinal(x.poder)} de Poder`)), h('div', { cl: 'peq' }, x.por), h('div', { cl: 'peq fraco' }, x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'))); }),
+      ids.length > n ? h('p', { cl: 'peq ouro' }, `Você só tem ${n}. Escolha com quem fica.`) : null), alvo);
+  }
+  const ouvinte = (id, abre = a => abrirDica(id, a)) => ({ onpointerenter: e => { if (e.pointerType !== 'touch' && !dicaPresa) abre(e.currentTarget); }, onpointerleave: e => { if (e.pointerType !== 'touch' && !dicaPresa) fecharDica(); }, onclick: e => { const a = dicaPresa === id; dicaPresa = a ? false : id; if (a) fecharDica(); else abre(e.currentTarget); } });
   // Outra janela do jogo por cima da mochila: aí não desenho nada.
   function mochilaCoberta() { const r = moch.d.getBoundingClientRect(), t = moch.d.querySelector('.qw-title'), q = t && t.getBoundingClientRect(); return [[r.left + 14, r.top + r.height / 2], q ? [q.left + 8, q.top + q.height / 2] : [r.left + 14, r.top + 40], [r.right - 14, r.top + r.height / 2]].some(([x, y]) => { const e = document.elementsFromPoint(x, y).find(e => e !== host); return e && !moch.d.contains(e) && !e.contains(moch.d); }); }
   function limparCamada() { if (camadaTxt) { camadaTxt = ''; camada.textContent = ''; dica = null; dicaPresa = false; } }
@@ -212,16 +252,21 @@
     ladoToasts();
     if (!moch || !moch.d.isConnected || !moch.d.getClientRects().length || !G.cfg.marcarMochila || aberto || edicao || !time.length || mochilaCoberta()) { limparCamada(); return; }
     const dr = moch.d.getBoundingClientRect(), tit = moch.d.querySelector('.qw-title'), meta = moch.d.querySelector('.qw-window-meta'), tr = tit && tit.getBoundingClientRect(), fimT = tit && tit.lastElementChild ? tit.lastElementChild.getBoundingClientRect().right : dr.left + 190;
-    const dir = meta ? meta.getBoundingClientRect().left : dr.right - 130, p = planoTime(), larg = time.length * 78 + 270, cabe = dir - fimT > larg + 24, pinos = [], usados = new Set();
+    const dir = meta ? meta.getBoundingClientRect().left : dr.right - 130, p = planoTime(), larg = time.length * 78 + 270, cabe = dir - fimT > larg + 24, pinos = [], alvos = new Map();
     const visivel = (b, r) => { const e = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height - 6).find(e => e !== host); return e && (b.contains(e) || e === b); };
-    if (p) for (const q of p.quem) q.trocas.forEach((x, i) => {
-      const s = moch.slots.find(y => !usados.has(y.b) && chaveIt(y.it) === chaveIt(x.it)); if (s) { usados.add(s.b); const r = s.b.getBoundingClientRect(); if (r.width && visivel(s.b, r)) pinos.push(['e', q.champ, i + 1, Math.round(r.right - 21), Math.round(r.bottom - 19)]); }
-      if (q.champ === moch.id && x.sai) { const b = moch.veste.find(b => { const y = lerSlot(b); return y && chaveIt(y) === chaveIt(x.sai); }), r = b && b.getBoundingClientRect(); if (r && r.width && visivel(b, r)) pinos.push(['s', q.champ, i + 1, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]); }
-    });
-    const txt = JSON.stringify([pinos, cabe, Math.round(fimT), tr && Math.round(tr.top), innerWidth, innerHeight, modo(), time.map(c => c.id + c.nivel), p && p.quem.map(q => [q.champ, q.trocas.map(x => chaveIt(x.it) + (x.sai ? chaveIt(x.sai) : ''))]), p && p.faltam]);
+    // cada peça mostra todos que a aproveitam, na ordem do time: igual em qualquer campeão aberto
+    if (p) for (const c of time) { const q = planoDe(c.id); if (q) q.trocas.forEach((x, i) => {
+      const ig = moch.slots.filter(y => chaveIt(y.it) === chaveIt(x.it)), s = ig.find(y => y.it.f === x.it.f && y.it.min === x.it.min) || ig[0]; if (s) { if (!alvos.has(s.b)) alvos.set(s.b, []); alvos.get(s.b).push([c.id, i + 1]); }
+      if (c.id === moch.id && x.sai) { const b = moch.veste.find(b => { const y = lerSlot(b); return y && chaveIt(y) === chaveIt(x.sai); }), r = b && b.getBoundingClientRect(); if (r && r.width && visivel(b, r)) pinos.push(['s', c.id, i + 1, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]); }
+    }); }
+    for (const [b, l] of alvos) {
+      const r = b.getBoundingClientRect(); if (!r.width || !visivel(b, r)) continue; const eu = l.findIndex(y => y[0] === moch.id), m = eu > 1 ? [l[0], l[eu]] : l.slice(0, 2), it = moch.slots.find(s => s.b === b).it;
+      m.forEach((y, j) => pinos.push(['e', y[0], y[1], Math.round(r.right - 21 - (m.length - 1 - j) * 23), Math.round(r.bottom - 19), it, j && l.length > 2 ? l.length - 2 : 0]));
+    }
+    const txt = JSON.stringify([pinos, cabe, Math.round(fimT), tr && Math.round(tr.top), innerWidth, innerHeight, modo(), time.map(c => c.id + c.nivel), time.map(c => { const q = planoDe(c.id); return q && q.trocas.map(x => chaveIt(x.it) + (x.sai ? chaveIt(x.sai) : '')); }), p && p.passos.length, p && p.faltam]);
     if (txt === camadaTxt) return; camadaTxt = txt; camada.textContent = ''; dica = null;
-    for (const [t, id, n, x, y, w, a] of pinos) camada.append(t === 'e' ? h('button', { cl: 'pino', type: 'button', 'aria-label': `Troca ${n} de ${C[id].n}`, st: { left: x + 'px', top: y + 'px' }, ...ouvinte(id) }, retrato(id), id === moch.id ? h('b', {}, n) : null) : h('div', { cl: 'tirar', 'aria-hidden': 'true', st: { left: x + 'px', top: y + 'px', width: w + 'px', height: a + 'px' } }, h('b', {}, n)));
-    const total = p ? p.passos.length : 0, dentro = [time.map(c => { const q = p && p.quem.find(q => q.champ === c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: 'quem', 'data-c': c.id, 'aria-label': `${C[c.id].n}: ${!q ? 'ainda não li os itens' : n ? plural(n, 'troca', 'trocas') : 'já está com o melhor'}`, ...ouvinte(c.id) }, retrato(c.id), !q ? h('span', { cl: 'conta fraco' }, '?') : n ? h('span', { cl: 'conta' }, n) : h('span', { cl: 'conta ok' }, '✓')); }),
+    for (const [t, id, n, x, y, w, a] of pinos) camada.append(t === 'e' ? h('button', { cl: 'pino' + (id === moch.id ? ' eu' : ''), type: 'button', 'data-c': id, 'data-i': chaveIt(w), 'aria-label': `${nomeIt(w)} serve para ${C[id].n}${a ? ` e mais ${a}` : ''}`, st: { left: x + 'px', top: y + 'px' }, ...ouvinte('i:' + chaveIt(w), b => dicaDoItem(w, b)) }, retrato(id), id === moch.id ? h('b', {}, n) : null, a ? h('i', {}, '+' + a) : null) : h('div', { cl: 'tirar', 'aria-hidden': 'true', st: { left: x + 'px', top: y + 'px', width: w + 'px', height: a + 'px' } }, h('b', {}, n)));
+    const total = time.reduce((s, c) => s + ((planoDe(c.id) || {}).trocas || []).length, 0), dentro = [time.map(c => { const q = planoDe(c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: 'quem', 'data-c': c.id, 'aria-label': `${C[c.id].n}: ${!q ? 'ainda não li os itens' : n ? plural(n, 'troca', 'trocas') : 'já está com o melhor'}`, ...ouvinte(c.id) }, retrato(c.id), !q ? h('span', { cl: 'conta fraco' }, '?') : n ? h('span', { cl: 'conta' }, n) : h('span', { cl: 'conta ok' }, '✓')); }),
       h('button', { type: 'button', cl: 'bt modo', title: 'Trocar entre farmar mais rápido e ter mais Poder', onclick: () => { G.cfg.modoMoch = modo() === 'farm' ? 'poder' : 'farm'; salvar('cfg'); camadaTxt = ''; dicaPresa = false; marcarMochila(); } }, modo() === 'farm' ? 'Farmar' : 'Poder'),
       p && p.faltam.length ? h('span', { cl: 'peq recado' }, 'Passe pelos campeões com as setas ‹ ›') : p && total ? bt(`Ver ${plural(total, 'troca', 'trocas')}`, () => abrir(true, 'mochila')) : h('span', { cl: 'verde tit' }, 'Time pronto')];
     const t = h('div', { cl: 'tira' + (cabe ? '' : ' baixo'), role: 'group', 'aria-label': 'Melhores itens da mochila para o time' }, dentro);
@@ -427,7 +472,7 @@
       const pl = plano(foco.id, foco.nivel), z = S.zonaIdeal(foco.nivel), pz = S.proximaZona(foco.nivel), dia = S.diaJogo(Date.now()), av = avisosAgora(), agora = Date.now();
       if (G.lista.dia !== dia) G.lista = { dia };
       const pt = planoTime(), novo = G.nov !== VERSAO ? h('div', { cl: 'passo novo' }, h('div', { cl: 'lin entre' }, h('div', { cl: 'tit' }, 'Novo na ' + VERSAO), bt('Entendi', () => { G.nov = VERSAO; salvar('nov'); pintar(); })), h('ul', { cl: 'pontos' }, T.novo.map(x => h('li', {}, x))), h('div', { cl: 'lin', st: { marginTop: '10px' } }, bt('Ver a festa do lendário', () => demoFesta(), { cl: 'bt cheio' }))) : null;
-      const cartas = time.length > 1 ? h('div', { cl: 'time' }, time.map(c => { const q = pt && pt.quem.find(q => q.champ === c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: c.cacando ? '' : 'parado', 'aria-label': `Ver a build de ${C[c.id].n}`, onclick: () => { champBuild = c.id; ir('build'); } }, retrato(c.id), h('span', { cl: 'cresce' }, h('span', { cl: 'lin entre' }, h('b', { cl: 'corta' }, C[c.id].n), h('span', { cl: 'ouro num' }, 'Nv ' + c.nivel)), h('span', { cl: 'peq corta ' + (c.cacando ? 'fraco' : 'ruim') }, c.cacando ? c.zona || 'Caçando' : c.estado || 'Parado'), h('span', { cl: 'peq corta' }, G.xph[c.id] ? h('span', { cl: 'verde num' }, `${S.curto(G.xph[c.id])} XP/h`) : null, G.xph[c.id] && n ? ' · ' : null, n ? h('span', { cl: 'ouro' }, plural(n, 'troca', 'trocas')) : null))); })) : null;
+      const cartas = time.length > 1 ? h('div', { cl: 'time' }, time.map(c => { const q = planoDe(c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: c.cacando ? '' : 'parado', 'aria-label': `Ver a build de ${C[c.id].n}`, onclick: () => { champBuild = c.id; ir('build'); } }, retrato(c.id), h('span', { cl: 'cresce' }, h('span', { cl: 'lin entre' }, h('b', { cl: 'corta' }, C[c.id].n), h('span', { cl: 'ouro num' }, 'Nv ' + c.nivel)), h('span', { cl: 'peq corta ' + (c.cacando ? 'fraco' : 'ruim') }, c.cacando ? c.zona || 'Caçando' : c.estado || 'Parado'), h('span', { cl: 'peq corta' }, G.xph[c.id] ? h('span', { cl: 'verde num' }, `${S.curto(G.xph[c.id])} XP/h`) : null, G.xph[c.id] && n ? ' · ' : null, n ? h('span', { cl: 'ouro' }, plural(n, 'troca', 'trocas')) : null))); })) : null;
       return [novo, cartas, h('div', { cl: 'lin' }, retrato(foco.id), h('div', { cl: 'cresce' }, h('h2', {}, `${pl.ch.n}, nível ${foco.nivel}`), h('div', { cl: 'fraco' }, `${livres} ${livres === 1 ? 'ponto livre' : 'pontos livres'} · ${foco.zona || foco.estado || 'na Fonte'}`)), bt('Ver build', () => { champBuild = foco.id; ir('build'); })),
         cartaoPasso(foco.id, pl, livres),
         h('p', { cl: 'peq fraco' }, `Caminho ${pl.ch.p[pl.i].n}. ${porque(pl)}${pl.lida ? '' : ' Pontos supostos: abra a árvore (K) uma vez para eu ler os seus.'}`),
@@ -538,7 +583,7 @@
         h('p', { cl: 'peq fraco' }, 'Avisos do mercado: desativados por enquanto, até os admins do jogo responderem.'),
         h('h3', {}, 'Quando cair um lendário'), escolha('festa', 'Festa na tela', 'Mostra o item, quem achou e o que fazer com ele', [['grande', 'Grande'], ['pequena', 'Pequena'], ['nao', 'Desligada']]), escolha('festaMin', 'A partir da letra', '', S.LETRAS.map(l => [l, l])), liga('festaEpico', 'Festejar épicos também'), liga('festaSom', 'Musiquinha da Sentinela', 'O jogo já tem o som dele em Configurações'), h('div', { cl: 'lin', st: { margin: '10px 0' } }, bt('Ver como fica', () => demoFesta())),
         h('h3', {}, 'Visual'), escolha('cor', 'Cor da Sentinela', '', [['ouro', 'Dourado'], ['azul', 'Azul'], ['lilas', 'Lilás'], ['coral', 'Coral']]),
-        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
+        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('xpTela', 'Mostrar o XP por hora na tela', 'Do campeão em foco, sem abrir o Hunt Analyzer. Arraste para mover'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
         h('h3', {}, 'Cópia de segurança'), h('div', { cl: 'lin quebra' }, bt('Copiar meus ajustes', async e => { const { cfg, fav, caminho, notas, ui, chat } = G; try { await navigator.clipboard.writeText(JSON.stringify({ sentinela: 1, cfg, fav, caminho, notas, ui, chat })); e.target.textContent = 'Copiado'; } catch (x) { e.target.textContent = 'Não consegui copiar'; } }), h('input', { type: 'text', placeholder: 'Cole aqui para restaurar', 'aria-label': 'Restaurar ajustes', cl: 'cresce', onchange: e => { try { const j = JSON.parse(e.target.value); if (j.sentinela !== 1) throw 0; aplicar(j); salvar('cfg', 'fav', 'caminho', 'notas', 'ui', 'chat'); pintar(true); } catch (x) { e.target.value = ''; e.target.placeholder = 'Texto inválido'; } } })),
         h('p', { cl: 'peq fraco', st: { marginTop: '16px' } }, 'A Sentinela só lê a tela e muda o visual dela. Não clica em nada do jogo, não equipa, não compra, não gasta pontos e não envia nada para fora.')];
     }]

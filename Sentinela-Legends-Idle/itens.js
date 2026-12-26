@@ -289,7 +289,7 @@ const SENT_ITENS = (() => {
   /* bolsa e usa: [{id, l, r, f, min}]. usa = null quando não se sabe o que o campeão veste.
      Devolve, para cada nota, a melhor troca e as seguintes, já com o motivo. */
   function melhores(I, champ, ch, p, nivel, bolsa, usa) {
-    const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return Math.max(x.min || 0, x.f || 0, I[x.id].c === 'l' ? 20 : 0) <= nivel; });
+    const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f, x.min, x.ok].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return serve(I, x, nivel); });
     // sem saber o que ele veste, mede em cima de metade do conjunto recomendado, sem mostrar ganho
     const sabe = !!usa, ref = sabe ? usa.filter(x => I[x.id]) : ch.p[p].s.filter(id => I[id] && !bota(I, id)).slice(0, 3).map(id => ({ id, l: 'C', r: 0, f: Math.min(20, nivel) }));
     const zero = avaliar(I, champ, ch, p, nivel, ref), sai = { farm: [], poder: [], botaFarm: [], botaPoder: [] }, set = new Set([...ch.p[p].s, ...(ch.p[p].ini || [])]);
@@ -308,7 +308,18 @@ const SENT_ITENS = (() => {
   /* Arruma o time inteiro de uma vez. grupo: [{champ, ch, p, nivel, usa}], bolsa: itens soltos.
      A cada volta faz a troca que mais rende, e o que saiu de um fica livre para outro.
      Devolve só a diferença entre o começo e o fim, na ordem em que dá para executar. */
-  const serve = (I, x, nivel) => I[x.id] && I[x.id].a.length && Math.max(x.min || 0, x.f || 0, I[x.id].c === 'l' ? 20 : 0) <= nivel;
+  // ok = menor nível em que o jogo mostrou o item sem "Precisa do nível". Abaixo dele, só vale se não houver outra faixa no meio.
+  const podeSer = (x, nivel) => x.min || !x.ok || x.ok <= nivel || !FAIXAS.some(f => f > nivel && f <= x.ok);
+  const serve = (I, x, nivel) => I[x.id] && I[x.id].a.length && Math.max(x.min || 0, x.f || 0, I[x.id].c === 'l' ? 20 : 0) <= nivel && podeSer(x, nivel);
+  // O jogo só escreve o nível exigido quando o campeão aberto ainda não o tem. Junta a leitura nova com o que já se sabia de cada peça.
+  function lembrar(antes, agora, nivel) {
+    const k = x => x.id + '/' + x.l + '/' + x.r, velho = new Map(), tot = new Map(), vez = new Map(); for (const x of antes || []) velho.set(k(x), [...(velho.get(k(x)) || []), x]); for (const x of agora) tot.set(k(x), (tot.get(k(x)) || 0) + 1);
+    return agora.map(x => {
+      const c = k(x), g = velho.get(c) || [], j = vez.get(c) || 0; vez.set(c, j + 1);
+      const a = g.length === tot.get(c) || g.every(y => y.min === g[0].min && y.ok === g[0].ok) ? g[j] || {} : {}, { ok, ...r } = x;
+      const min = x.min || (a.min && nivel && a.min > nivel ? 0 : a.min || 0); return min ? { ...r, min } : { ...r, min, ok: Math.min(a.ok || 9999, nivel || 9999) };
+    });
+  }
   const PISO = { farm: 12, poder: 1e9 }; // no modo farmar, não troca se o Poder cair mais que isto (em %)
   const emPct = g => (Math.exp(g / 100) - 1) * 100;
   function trocaPara(I, e, it, modo, zero) {
@@ -322,7 +333,7 @@ const SENT_ITENS = (() => {
     const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, usa, era: usa.slice() }; });
     const melhor = e => {
       const zero = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), vistos = new Set(); let m = null;
-      for (const it of saco) { const k = [it.id, it.l, it.r, it.f].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
+      for (const it of saco) { const k = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
       return m;
     };
     const ach = new Map();
@@ -354,6 +365,6 @@ const SENT_ITENS = (() => {
     });
   }
   const P = { d: .5, h: .15, r: .19, c: .37, v: .22, m: .02 };
-  return { CLS, F, P, bota, melhores, arrumarTime, limpeza, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { CLS, F, P, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;

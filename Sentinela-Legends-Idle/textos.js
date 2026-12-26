@@ -16,12 +16,6 @@ var SENT_TEXTOS = {
     ['Mercado', ['O anúncio dura 48 h, fica 60 s em espera antes de poder ser comprado, e o jogo cobra 5% de taxa.', 'Mediana só aparece com 3 vendas ou mais em 30 dias. Com menos, compare com a última venda e desconfie.', 'O sino (Alvos) do próprio jogo aceita até 10 itens. Use junto com os favoritos daqui.', 'Preço baixo em letra D ou C de lendário quase sempre é só isso: preço de item fraco.']],
     ['Time', ['Shift+1 a Shift+4 troca o campeão em foco; as caçadas seguem.', 'Cada campeão tem nível, árvore e itens próprios. Ouro, mochila e poções são da conta.', 'Um ! no cartão avisa que a caçada dele acabou.']]
   ],
-  novo: [
-    'Caiu um lendário? Aparece uma festa na tela, com o item, quem achou e o que fazer com ele.',
-    'Aba Drops: tudo que já caiu, quando, onde e qual campeão mais acha.',
-    'No Lojista, aba Vender: $ marca o que dá para vender sem medo, e ? o que vale ver o preço.',
-    'O time inteiro na tela Agora, e aviso quando a mochila enche.',
-    'Visual novo, com 4 cores em Ajustes.'
-  ],
+  novo: ['O XP por hora do campeão em foco fica na tela, com o tempo para o próximo nível. Arraste para mover.', 'Mochila: cada item mostra todos os campeões que aproveitam, e não troca mais de dono quando você passa de um para outro.', 'Passe o mouse no retrato em cima do item para ver quanto cada um ganha e por quê.', 'Itens que o campeão ainda não tem nível para usar não são mais indicados.', 'Agora também em versão para Firefox.'],
   teclas: [['K', 'Árvore'], ['I', 'Mochila'], ['C', 'Ficha'], ['M', 'Mapa'], ['P', 'Mercado'], ['H', 'Hunt Analyzer'], ['J', 'Diário'], ['T', 'Passe'], ['O', 'Coleção'], ['N', 'Clã'], ['R', 'Ranking'], ['V', 'Atributos'], ['B', 'Voltar à Fonte'], ['Shift+1–4', 'Trocar o foco']]
 };

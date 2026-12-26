@@ -1,5 +1,6 @@
 // Mostra as notificações do sistema e abre o painel quando se clica no ícone.
 const JOGO = 'https://legendsidle.lol/jogar';
+const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension'); // recusa opções que só existem no Chromium
 
 async function abaDoJogo(criar) {
   const [aba] = await chrome.tabs.query({ url: JOGO + '*' });
@@ -31,7 +32,7 @@ chrome.runtime.onMessage.addListener((m, quem, responder) => {
       if (m.windows === false && !m.sistema) { responder({ ok: true, noJogo: true, mostrar: true }); return; } // desligado nos Ajustes
       await chrome.notifications.create(String(m.id || Date.now()), {
         type: 'basic', iconUrl: /^data:image\/png;base64,/.test(m.foto || '') ? m.foto : chrome.runtime.getURL('icones/128.png'), title: String(m.titulo).slice(0, 120), message: String(m.texto).slice(0, 300),
-        contextMessage: 'Sentinela · Legends Idle', priority: 1, silent: !m.som
+        ...(FIREFOX ? {} : { contextMessage: 'Sentinela · Legends Idle', priority: 1, silent: !m.som })
       });
       responder({ ok: true });
     } catch (e) { responder({ ok: false, erro: String(e && e.message || e) }); }

@@ -4,15 +4,26 @@ Extensão de navegador que ajuda a jogar [Legends Idle](https://legendsidle.lol)
 
 ## Instalar
 
-Funciona no Chrome, Brave, Edge e Opera.
+### Chrome, Edge, Brave, Opera, Opera GX e Vivaldi
 
 1. Baixe `Sentinela-Legends-Idle.zip` na [última versão](https://github.com/Eduardo-Arjp/Sentinela-Legends-Idle/releases/latest).
 2. Extraia numa pasta que você não vai apagar.
-3. Abra `chrome://extensions` (no Brave, `brave://extensions`) e ligue o **Modo do desenvolvedor**.
+3. Abra a página de extensões e ligue o **Modo do desenvolvedor**: `chrome://extensions`, `edge://extensions`, `brave://extensions`, `opera://extensions` ou `vivaldi://extensions`.
 4. Clique em **Carregar sem compactação** e escolha a pasta `Sentinela-Legends-Idle`.
 5. Volte ao jogo e aperte F5. Aparece um botão com uma sentinela no canto esquerdo.
 
-Para atualizar, troque os arquivos da pasta, clique na setinha de recarregar da extensão e aperte F5 no jogo. Seus ajustes continuam.
+### Firefox (em teste)
+
+Precisa do Firefox 128 ou mais novo, no computador. Por enquanto o Firefox tira a extensão quando fecha, e é preciso carregar de novo.
+
+1. Baixe `Sentinela-Legends-Idle-Firefox.zip` na [última versão](https://github.com/Eduardo-Arjp/Sentinela-Legends-Idle/releases/latest) e extraia.
+2. Abra `about:debugging#/runtime/this-firefox`.
+3. Clique em **Carregar extensão temporária** e escolha o arquivo `manifest.json` da pasta.
+4. Volte ao jogo e aperte F5. Se a Sentinela não aparecer, clique no ícone de extensões e permita o acesso a legendsidle.lol.
+
+### Atualizar
+
+Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aperte F5 no jogo. Seus ajustes continuam.
 
 ## O que tem
 
@@ -20,7 +31,8 @@ Para atualizar, troque os arquivos da pasta, clique na setinha de recarregar da 
 - **Drops:** histórico do que caiu, quando, onde e qual campeão mais acha.
 - **Lojista:** marca o que dá para vender sem medo e o que vale ver o preço antes. Quem vende é você.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
-- **Mochila:** o que tirar e o que pôr em cada campeão, para farmar ou para ter Poder, com o motivo. Quem troca os itens é você.
+- **XP por hora:** o ritmo do campeão em foco e o tempo para o próximo nível, sempre na tela.
+- **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê, para farmar ou para ter Poder. Quem troca os itens é você.
 - **Interface:** mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
 - **Chat:** tamanho da letra, transparência, palavras em destaque e mensagens escondidas.
 - **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto falta para o próximo nível, custo do refino e um guia por fase.
