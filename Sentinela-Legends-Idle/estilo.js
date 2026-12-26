@@ -81,9 +81,9 @@ ul.pontos{padding-left:18px}ul.pontos li{margin:5px 0}
 .toast .it{width:48px;height:48px}
 .toast .tit{font-size:21px}
 @keyframes cai{from{transform:translateY(-12px);opacity:0}}
-.marca{position:fixed;z-index:2;pointer-events:none;border:2px solid var(--verde);box-shadow:0 0 0 2px #0b1222,0 0 14px var(--verde)}
-.marca b{position:absolute;top:-12px;left:-12px;min-width:20px;height:20px;padding:0 4px;background:var(--verde);color:#0d2a22;font:18px/20px var(--t);text-align:center}
-.marca.dep{border-color:var(--ouro);box-shadow:0 0 0 2px #0b1222}.marca.dep b{background:var(--ouro)}
+.marca{position:fixed;z-index:2;pointer-events:none;border:3px solid var(--verde)}
+.marca b{position:absolute;top:-3px;left:-3px;min-width:16px;height:16px;padding:0 3px;background:var(--verde);color:#0d2a22;font:16px/16px var(--t);text-align:center;box-shadow:1px 1px 0 1px #0b1222}
+.marca.dep{border-color:var(--ouro)}.marca.dep b{background:var(--ouro)}
 .faixa{position:fixed;z-index:2;pointer-events:none;background:var(--fundo);border:1px solid var(--verde);padding:3px 10px;font:19px/1.2 var(--t);color:var(--verde);white-space:nowrap}
 .tira{position:fixed;z-index:3;display:flex;gap:6px;align-items:center}
 .tira.baixo{left:50%;bottom:6px;transform:translateX(-50%);background:var(--fundo);border:1px solid var(--ouro2);padding:5px;max-width:calc(100vw - 12px);overflow-x:auto}

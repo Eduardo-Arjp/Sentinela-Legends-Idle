@@ -125,9 +125,14 @@
       const b = nos.find(b => S.simples(S.lerNo(b.getAttribute('aria-label')).n) === S.simples(p.t.n)), r = b && b.getBoundingClientRect(); if (!r || !r.width) continue;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2, em = document.elementFromPoint(cx, cy); n++;
       if (em && em !== host && !b.contains(em) && !em.contains(b)) continue; // coberto por outra janela
-      marcas.append(h('div', { cl: 'marca' + (n > 1 ? ' dep' : ''), 'data-i': p.id, st: { left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' } }, h('b', {}, n)));
+      marcas.append(h('div', { cl: 'marca' + (n > 1 ? ' dep' : ''), 'data-i': p.id, st: { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' } }, h('b', {}, n)));
     }
-    if (primeiro) marcas.append(h('div', { cl: 'faixa', st: { left: d.left + 16 + 'px', top: Math.max(2, d.top - 14) + 'px' } }, `Agora: ${primeiro.t.n} ${primeiro.de}→${primeiro.para} · caminho ${C[id].p[pl.i].n}`));
+    if (primeiro) {
+      const f = h('div', { cl: 'faixa', st: { left: d.left + 16 + 'px', top: Math.max(2, d.top - 14) + 'px' } }, `Agora: ${primeiro.t.n} ${primeiro.de}→${primeiro.para} · caminho ${C[id].p[pl.i].n}`); marcas.append(f);
+      // ao lado do título da janela, se couber antes do botão de fechar
+      const tit = nos[0].closest('[role=dialog]').querySelector('.qw-title');
+      if (tit) { const g = document.createRange(); g.selectNodeContents(tit); const q = g.getBoundingClientRect(), w = f.getBoundingClientRect(); if (q.width && q.right + 18 + w.width < d.right - 70) { f.style.left = q.right + 18 + 'px'; f.style.top = q.top + (q.height - w.height) / 2 + 'px'; } }
+    }
   }
 
   // ---------- mochila ----------
