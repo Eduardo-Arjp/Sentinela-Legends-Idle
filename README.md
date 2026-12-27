@@ -48,7 +48,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 
 ## O que ela faz e não faz
 
-Ela lê a tela do jogo e muda o visual dela. Só mexe nos itens quando você aperta **Equipar**, **Ler o time** ou **Desfazer**. Com a mochila aberta, ela abre a janela Atributos (V) do jogo atrás, para ler os números, e fecha junto. No objetivo Poder, põe cada campeão em foco enquanto equipa. Não compra, não vende, não gasta pontos e não envia dados para lugar nenhum. As configurações ficam no seu navegador.
+Ela lê a tela do jogo e muda o visual dela. **Ler o time** abre a mochila e a árvore de cada campeão só para ver. Só mexe nos itens quando você aperta **Equipar**, **Ler o time** ou **Desfazer**. Com a mochila aberta, ela abre a janela Atributos (V) do jogo atrás, para ler os números, e fecha junto. No objetivo Poder, põe cada campeão em foco enquanto equipa. Não compra, não vende, não gasta pontos e não envia dados para lugar nenhum. As configurações ficam no seu navegador.
 
 As builds e os ganhos em % são estimativas de um simulador feito com os números da [wiki](https://wiki.legendsidle.lol). Confirme o XP por hora no Hunt Analyzer do jogo.
 

@@ -429,6 +429,13 @@ const SENT_ITENS = (() => {
     return Object.keys(o).filter(k => Math.abs(o[k]) >= .05).map(k => [NOMEJ[k] || (NOMES.find(n => n[1] === k) || [k])[0], (o[k] < 0 ? '−' : '+') + Math.abs(o[k]).toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(o[k]) >= 20 ? 0 : 1 }) + (PCT[k] ? '%' : '')]);
   }
   const avaliarTroca = (I, champ, ch, p, nivel, de, para) => emPct(avaliar(I, champ, ch, p, nivel, para).dano - avaliar(I, champ, ch, p, nivel, de).dano);
-  return { diferenca, avaliarTroca, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  // Qual caminho pede o mesmo tipo de atributo que ele já veste. null = não dá para saber.
+  function peloCorpo(I, champ, ch, usa) {
+    const l = (usa || []).filter(x => I[x.id] && !bota(I, x.id)), o = { ap: 0, ad: 0, at: 0, vida: 0 }; let n = 0;
+    for (const x of l) { const y = partes(I, x.id); if (y) { n++; for (const k in o) o[k] += y[k]; } } if (n < 3) return null;
+    const nota = [0, 1, 2].map(p => { const r = perfil(I, champ, ch, p).o, t = Object.values(r).reduce((a, b) => a + b, 0) || 1; let s = 0; for (const k in o) s += Math.min(o[k] / n, r[k] / t); return s + .08 * new Set(l.map(x => x.id).filter(x => ch.p[p].s.includes(x))).size; }), or = [0, 1, 2].sort((a, b) => nota[b] - nota[a]);
+    return nota[or[0]] >= .5 && nota[or[0]] - nota[or[1]] >= .4 ? or[0] : null;
+  }
+  return { peloCorpo, diferenca, avaliarTroca, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;
