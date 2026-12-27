@@ -4,9 +4,9 @@
   'use strict';
   if (window.__sentinela) return; window.__sentinela = true;
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
-  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, statsTela: true, atributos: true };
-  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null };
-  const VERSAO = '2.7.3';
+  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, attrTela: false, contar: true, atributos: true };
+  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, conta: null };
+  const VERSAO = '2.7.4';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -46,7 +46,8 @@
   const corpo = h('main', { tabindex: '-1' }), menu = h('nav', { 'aria-label': 'Seções da Sentinela' }), sub = h('small');
   const campoBusca = h('input', { type: 'search', cl: 'busca', placeholder: 'Buscar', 'aria-label': 'Buscar campeão, item, aba ou dica', oninput: () => { busca = campoBusca.value; pintar(true); }, onkeydown: e => { if (e.key === 'Enter') { const b = corpo.querySelector('.achado'); if (b) b.click(); } else if (e.key === 'Escape' && busca) { e.stopPropagation(); limparBusca(); pintar(true); } } });
   const limparBusca = () => { busca = ''; campoBusca.value = ''; };
-  const topo = h('div', { cl: 'topo' }, h('h2', {}, 'Sentinela'), campoBusca, sub, h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: () => abrir(false) }, '×'));
+  const vivoEl = h('span', { cl: 'agora', hidden: true, title: 'Sentinelas abertas agora, no mundo todo. Conta só quem tem a versão 2.7.4 ou mais nova. Dá para desligar em Ajustes.' });
+  const topo = h('div', { cl: 'topo' }, h('h2', {}, 'Sentinela', vivoEl), campoBusca, sub, h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: () => abrir(false) }, '×'));
   const painel = h('section', { cl: 'painel', role: 'dialog', 'aria-label': 'Sentinela', hidden: true }, topo, menu, corpo);
   const xpEl = h('button', { cl: 'xph', type: 'button', hidden: true, title: 'Média da última hora. O Hunt Analyzer conta desde o começo da caçada, então os dois podem diferir um pouco. O XP de chefe é dividido por meia hora no mínimo. Arraste para mover, clique para ver quanto falta em cada nível.' }), xpH = {};
   const stEl = h('button', { cl: 'sts', type: 'button', hidden: true, 'aria-label': 'Atributos do campeão em foco. Clique para ver todos.' });
@@ -86,7 +87,7 @@
   addEventListener('resize', arrumar);
   const calmo = matchMedia('(prefers-reduced-motion: reduce)'), mover = (e, q, ms) => { if (!calmo.matches && e.animate) e.animate(q, { duration: ms, easing: 'cubic-bezier(.16,1,.3,1)' }); };
   function abrir(sim, qual) {
-    if (qual) aba = qual; if (sim && edicao) editar(false); aberto = sim; painel.hidden = !sim; ladoToasts();
+    if (qual) aba = qual; if (sim && edicao) editar(false); aberto = sim; if (sim) contar(true); painel.hidden = !sim; ladoToasts();
     if (sim) { for (const t of [...toasts.children]) if (/^Enquanto você/.test(t.textContent)) t.remove(); limparBusca(); pintar(true); arrumar(); mover(painel, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 170); corpo.focus({ preventScroll: true }); } else bolha.focus({ preventScroll: true });
   }
 
@@ -108,8 +109,20 @@
     // cartão do time aberto com o mouse: aproveita o XP por hora que o jogo mostra
     for (const b of cart) { const d = b.getAttribute('aria-describedby'), t = d && document.getElementById(d), x = t && /XP\/h[\s\S]{0,40}?\n\s*([\d.,]+\s*(?:mil|mi|bi)?)/i.exec(t.innerText || ''), c = S.lerCartao(b.getAttribute('aria-label'), C); if (x && c) { const v = S.numero(x[1]); if (v && v !== G.xph[c.id]) { G.xph[c.id] = v; salvar('xph'); } } }
     const oq = document.querySelector('[aria-label^="Mochila: "][aria-label$="de ouro"]'), on = oq && /^Mochila: ([\d.]+)/.exec(oq.getAttribute('aria-label')); ouro = on ? +on[1].replace(/\./g, '') : null;
-    anotarGole(); medirXp(); lerArvoreAberta(); if (!obra) lerMochila(); lerBau(); lerSessao(); lerMapa(); lerJunta(); avisosDoTime(ant);
+    anotarGole(); medirXp(); lerArvoreAberta(); if (!obra) lerMochila(); lerBau(); lerSessao(); lerMapa(); lerJunta(); contar(); avisosDoTime(ant);
   }
+  // ---------- quantas Sentinelas estão abertas ----------
+  // Manda só um número sorteado, trocado todo dia. Nada da conta, do time ou do jogo.
+  let contaEm = 0, contaIndo = false;
+  function mostrarConta(n) { const v = G.cfg.contar && n > 0; vivoEl.hidden = !v; if (v) vivoEl.textContent = `${S.n0(n)} online`; }
+  async function contar(ja) {
+    if (!ok() || contaIndo) return; if (!G.cfg.contar) { if (contaEm) pararConta(); return; } if (!lider && !aberto) return; if (Date.now() - contaEm < (ja ? 60e3 : 300e3)) return;
+    contaEm = Date.now(); contaIndo = true; const dia = new Date().toISOString().slice(0, 10);
+    if (!G.conta || G.conta.dia !== dia) { G.conta = { dia, id: [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('') }; salvar('conta'); }
+    let r = null; try { r = await chrome.runtime.sendMessage({ t: 'contar', id: G.conta.id }); } catch (e) { /* sem internet: tenta na próxima */ }
+    contaIndo = false; mostrarConta(r && r.agora);
+  }
+  function pararConta() { contaEm = 0; mostrarConta(0); if (G.conta) chrome.runtime.sendMessage({ t: 'contar', id: G.conta.id, sair: 1 }).catch(() => {}); }
   // ---------- vida juntada do Sion ----------
   // Cada abate dá vida até ele voltar à Fonte. Leio a barra de vida quando ele está em foco e desconto o que é dele e dos itens.
   // A tela mostra a vida sem os abates por alguns segundos ao trocar de campeão: queda só vale se durar.
@@ -172,7 +185,7 @@
   const NOMES_ST = { Attack_damage: 'Dano de ataque', Ability_power: 'Poder de habilidade', Armor: 'Armadura', Magic_resistance: 'Resistência mágica', Attack_speed: 'Velocidade de ataque', Ability_haste: 'Aceleração de habilidade', Critical_strike_chance: 'Chance de crítico', Movement_speed: 'Velocidade de movimento' };
   let stTxt = '', stId = '';
   function mostrarStats() {
-    const s = document.querySelector('footer.hd .hd-stats'), l = s ? [...s.querySelectorAll('.hd-st')] : [], some = !l.length || !foco || !G.cfg.statsTela || aberto || !!edicao || janelaAberta() || l[0].getClientRects().length > 0;
+    const s = document.querySelector('footer.hd .hd-stats'), l = s ? [...s.querySelectorAll('.hd-st')] : [], some = !l.length || !foco || !G.cfg.attrTela || aberto || !!edicao || janelaAberta() || l[0].getClientRects().length > 0;
     if (some) { stEl.hidden = true; return; }
     const v = l.map(e => { const i = e.querySelector('img'), b = e.querySelector('b'), src = i ? i.getAttribute('src') : ''; return [src, b ? b.textContent.trim() : '', b && b.classList.contains('is-up') ? 'verde' : b && b.classList.contains('is-down') ? 'ruim' : '', NOMES_ST[decodeURIComponent(src).replace(/^.*\/|\.png.*$/g, '').replace(/ /g, '_')] || '']; }), t = JSON.stringify(v);
     if (t !== stTxt) {
@@ -729,7 +742,7 @@
     const it = { id: d.id, l: d.l, r: 0, min: 0, f: 0 }, g = grupoDe(time.map(c => c.id)), nomes = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '');
     if (g.length) for (const m of ['', ...M.MODOS]) { // primeiro o objetivo de cada um; depois, se serviria para outro
       const x = M.arrumarTime(I, m ? g.map(y => ({ ...y, modo: m })) : g, [...(G.bolsa || []), it], modo(), 2).passos.find(x => x.it && chaveIt(x.it) === chaveIt(it));
-      if (x) return { t: 'ponha', champ: x.champ, x, m: m || modoDe(x.champ), tit: `Ponha em ${C[x.champ].n}`, txt: `${x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'}. ${ganho(x, m || modoDe(x.champ))}.` };
+      if (x) return { t: 'ponha', champ: x.champ, x, m: m || modoDe(x.champ), tit: `Ponha em ${C[x.champ].n}`, txt: `${x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'}. ${ganho(x, m || modoDe(x.champ))}.`, g: ganho(x, m || modoDe(x.champ)) };
     }
     const usa = c => C[c].p.some(p => p.s.includes(d.id) || (p.ini || []).includes(d.id)), meus = time.filter(c => usa(c.id)).map(c => C[c.id].n), outros = Object.keys(C).filter(c => usa(c) && !time.some(x => x.id === c)).map(c => C[c].n);
     if (meus.length) return { t: 'guarde', tit: 'Guarde', txt: `Faz parte da build de ${nomes(meus)}. Agora ainda não supera o que você tem.` };
@@ -740,17 +753,41 @@
   const ladoToasts = () => toasts.classList.toggle('lado', aberto || !!moch || !!festaEl || janelaAberta());
   function fecharFesta() { clearTimeout(festaFim); if (festaEl) festaEl.remove(); festaEl = null; ladoToasts(); setTimeout(() => proximaFesta(), 250); }
   const janelaAberta = () => [...document.querySelectorAll('[role=dialog]')].some(d => d.getClientRects().length);
+  // Raios e faíscas em pixel atrás do item: estouram na chegada e depois só respiram.
+  const COR_RAIO = { l: ['#fff1bd', '#ffc24a', '#c47a22'], e: ['#f0dcff', '#b67bff', '#6f3fb5'], s: ['#ffe2d2', '#ff8456', '#c23b2c'] };
+  function raios(cor) {
+    const N = 112, cv = h('canvas', { cl: 'raios', width: N, height: N, 'aria-hidden': 'true' }), g = cv.getContext('2d'), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, t0 = performance.now();
+    const fa = Array.from({ length: 26 }, () => { const a = -Math.PI * Math.random(), v = 26 + Math.random() * 46; return { x: Math.cos(a) * v, y: Math.sin(a) * v - 12, vida: .7 + Math.random() * .9, t: Math.random() < .3 ? 2 : 1, c: cor[Math.random() < .5 ? 0 : 1] }; });
+    const pinta = () => {
+      const t = quieto ? 9 : (performance.now() - t0) / 1000, R = t < .28 ? 14 + t * 140 : 32 + 21 * Math.exp(-(t - .28) * 2.2) + Math.sin(t * 2), gira = t * .22; g.clearRect(0, 0, N, N);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const dx = x - N / 2 + .5, dy = y - N / 2 + .5, d = Math.hypot(dx, dy); if (d > R) continue;
+        const w = Math.cos((Math.atan2(dy, dx) + gira) * 12), alcance = w > .35 ? 1 : w > -.1 ? .72 : 0, k = d / (R * alcance || 1); if (k > 1) continue;
+        g.globalAlpha = k < .5 ? .95 : k < .72 ? .7 : k < .88 ? .42 : .2; g.fillStyle = cor[k < .5 ? 0 : k < .78 ? 1 : 2]; g.fillRect(x, y, 1, 1);
+      }
+      if (!quieto) for (const f of fa) { if (t > f.vida) continue; g.globalAlpha = t > f.vida * .75 ? .5 : 1; g.fillStyle = f.c; g.fillRect(Math.round(N / 2 + f.x * t), Math.round(N / 2 + f.y * t + 34 * t * t), f.t, f.t); }
+      g.globalAlpha = 1;
+    };
+    pinta(); if (!quieto) { const i = setInterval(() => { if (!cv.isConnected && performance.now() - t0 > 500) return clearInterval(i); pinta(); }, 70); }
+    return cv;
+  }
   function proximaFesta() {
     if (festaEl || !fila.length || document.hidden || edicao) return;
     const varios = fila.length > 2, l = varios ? fila.splice(0) : [fila.shift()], d = l[0], x = I[d.id], v = varios ? null : veredito(d), pequena = G.cfg.festa === 'pequena' || aberto || janelaAberta() || innerHeight < 420;
     const fechar = h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: fecharFesta }, '×'), rar = 'r-' + (/^S/.test(d.l) && !varios ? 's' : x.c);
-    const vaga = y => h('div', { cl: 'vaga m-' + I[y.id].c, title: `${I[y.id].n} ${y.l}` }, h('img', { src: '/items/' + y.id + '.png', alt: '' }), h('b', { cl: 'lt lt-' + y.l[0] }, y.l)), foto = vaga(d);
+    const vaga = y => h('div', { cl: 'vaga m-' + I[y.id].c, title: `${I[y.id].n} ${y.l}` }, h('img', { src: '/items/' + y.id + '.png', alt: '' }), h('b', { cl: 'lt lt-' + y.l[0] }, y.l));
     const ver = bt('Ver drops', () => { fecharFesta(); abrir(true, 'drops'); });
-    if (varios) festaEl = h('div', { cl: 'festa varios r-l' + (pequena ? ' mini' : '') }, fechar, h('div', { cl: 'dados' }, h('div', { cl: 'nome' }, `Caíram ${l.length} itens`), h('div', { cl: 'origem' }, l.some(y => y.fora) ? 'Enquanto você estava fora.' : 'Um atrás do outro.'), h('div', { cl: 'grade' }, l.slice(0, 12).map(vaga)), h('div', { cl: 'lin quebra' }, ver)));
-    else festaEl = h('div', { cl: 'festa ' + rar + (pequena ? ' mini' : '') }, fechar, foto, h('div', { cl: 'dados' },
-      h('div', { cl: 'nome' }, x.n), h('div', { cl: 'origem' }, `Qualidade ${d.l}` + (d.c && C[d.c] ? `, achado por ${C[d.c].n}` : '') + (d.z ? ` em ${d.z}` : '')),
-      h('div', { cl: 'conselho v-' + v.t }, v.champ ? retrato(v.champ) : null, h('div', { cl: 'cresce' }, h('b', {}, v.tit), h('div', { cl: 'peq' }, v.txt))),
-      h('div', { cl: 'lin quebra' }, v.t === 'ponha' && !d.teste ? bt(`Equipar em ${C[v.champ].n}`, async () => { fecharFesta(); if (v.m !== modoDe(v.champ)) { G.modoDe = { ...G.modoDe, [v.champ]: v.m }; salvar('modoDe'); } if (await abrirMochila()) { await pausa(500); lerMochila(); equipar(v.champ); } else toast('Não achei a mochila', 'Abra com a tecla I e tente de novo.'); }, { cl: 'bt cheio' }) : null, ver)));
+    const palco = y => [pequena ? null : raios(COR_RAIO[varios ? 'l' : rar.slice(2)] || COR_RAIO.l), h('div', { cl: 'palco' }, vaga(y))];
+    if (varios) {
+      const nota = y => S.LETRAS.indexOf(y.l) + (I[y.id].c === 'l' ? 100 : 0), melhor = l.reduce((m, y) => nota(y) > nota(m) ? y : m), resto = l.filter(y => y !== melhor);
+      festaEl = h('div', { cl: 'festa varios r-l' + (pequena ? ' mini' : '') }, palco(melhor), fechar, h('div', { cl: 'dados' }, h('div', { cl: 'nome' }, `Caíram ${l.length} itens`), h('div', { cl: 'origem' }, l.some(y => y.fora) ? 'Enquanto você estava fora.' : 'Um atrás do outro.'), h('div', { cl: 'grade' }, resto.slice(0, 12).map(vaga)), h('div', { cl: 'acoes' }, ver)));
+    } else {
+      const [, pct, onde] = /^([+-][\d.,]+%) (.+)$/.exec(v.g || '') || [];
+      festaEl = h('div', { cl: 'festa ' + rar + (pequena ? ' mini' : '') }, palco(d), fechar, h('div', { cl: 'dados' },
+        h('div', { cl: 'nome' }, x.n), h('div', { cl: 'origem' }, `Qualidade ${d.l}` + (d.c && C[d.c] ? `, achado por ${C[d.c].n}` : '') + (d.z ? ` em ${d.z}` : '')),
+        h('div', { cl: 'conselho v-' + v.t }, v.champ ? retrato(v.champ) : null, h('div', { cl: 'cresce' }, h('b', {}, v.tit), h('div', { cl: 'peq' }, pct ? v.txt.replace(` ${v.g}.`, '') : v.txt)), pct ? h('div', { cl: 'ganhou' }, h('b', {}, pct), h('span', {}, onde)) : null),
+        h('div', { cl: 'acoes' }, v.t === 'ponha' && !d.teste ? bt(`Equipar em ${C[v.champ].n}`, async () => { fecharFesta(); if (v.m !== modoDe(v.champ)) { G.modoDe = { ...G.modoDe, [v.champ]: v.m }; salvar('modoDe'); } if (await abrirMochila()) { await pausa(500); lerMochila(); equipar(v.champ); } else toast('Não achei a mochila', 'Abra com a tecla I e tente de novo.'); }, { cl: 'bt cheio' }) : null, ver)));
+    }
     festaEl.setAttribute('role', 'status'); raiz.append(festaEl); ladoToasts(); if (G.cfg.festaSom && !varios) tocar(x.c === 'l');
     const ms = varios ? 15000 : pequena ? 8000 : 11000, armar = () => { clearTimeout(festaFim); festaFim = setTimeout(fecharFesta, ms); }; armar(); festaEl.addEventListener('pointermove', armar); // mexer o mouse em cima dá mais tempo; mouse parado não segura o aviso
   }
@@ -1148,9 +1185,9 @@
         h('p', { cl: 'peq fraco' }, 'A Sentinela não avisa sobre o mercado: os Termos de Uso do jogo proíbem.'),
         h('h3', {}, 'Quando cair um lendário'), escolha('festa', 'Festa na tela', 'Mostra o item, quem achou e o que fazer com ele', [['grande', 'Grande'], ['pequena', 'Pequena'], ['nao', 'Desligada']]), escolha('festaMin', 'A partir da letra', '', S.LETRAS.map(l => [l, l])), liga('festaEpico', 'Festejar épicos também'), liga('festaSom', 'Musiquinha da Sentinela', 'O jogo já tem o som dele em Configurações'), h('div', { cl: 'lin', st: { margin: '10px 0' } }, bt('Ver como fica', () => demoFesta())),
         h('h3', {}, 'Visual'), escolha('cor', 'Cor da Sentinela', '', [['ouro', 'Dourado'], ['azul', 'Azul'], ['lilas', 'Lilás'], ['coral', 'Coral']]),
-        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('atributos', 'Mostrar os atributos na mochila', 'Embaixo do boneco, com o que muda em cada troca'), liga('xpTela', 'Mostrar o XP por hora na tela', 'Do campeão em foco, sem abrir o Hunt Analyzer. Arraste para mover'), liga('statsTela', 'Mostrar os atributos na tela', 'Ataque, poder, defesas e mais, ao vivo. Arraste para mover, clique para ver todos'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
+        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('atributos', 'Mostrar os atributos na mochila', 'Embaixo do boneco, com o que muda em cada troca'), liga('xpTela', 'Mostrar o XP por hora na tela', 'Do campeão em foco, sem abrir o Hunt Analyzer. Arraste para mover'), liga('attrTela', 'Mostrar os atributos na tela', 'Ataque, poder, defesas e mais, ao vivo. Arraste para mover, clique para ver todos'), liga('contar', 'Contar esta Sentinela no número online', 'Manda um número sorteado, trocado todo dia. Nada da sua conta nem do jogo'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
         h('h3', {}, 'Cópia de segurança'), h('div', { cl: 'lin quebra' }, bt('Copiar meus ajustes', async e => { const { cfg, fav, caminho, modoDe, notas, ui, chat } = G; try { await navigator.clipboard.writeText(JSON.stringify({ sentinela: 1, cfg, fav, caminho, modoDe, notas, ui, chat })); e.target.textContent = 'Copiado'; } catch (x) { e.target.textContent = 'Não consegui copiar'; } }), h('input', { type: 'text', placeholder: 'Cole aqui para restaurar', 'aria-label': 'Restaurar ajustes', cl: 'cresce', onchange: e => { try { const j = JSON.parse(e.target.value); if (j.sentinela !== 1) throw 0; aplicar(j); salvar('cfg', 'fav', 'caminho', 'modoDe', 'notas', 'ui', 'chat'); pintar(true); } catch (x) { e.target.value = ''; e.target.placeholder = 'Texto inválido'; } } })),
-        h('p', { cl: 'peq fraco', st: { marginTop: '16px' } }, 'A Sentinela lê a tela e muda o visual dela. Só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a mochila aberta, ela abre a janela Atributos (V) atrás. Não compra, não vende, não gasta pontos e não envia nada para fora.')];
+        h('p', { cl: 'peq fraco', st: { marginTop: '16px' } }, 'A Sentinela lê a tela e muda o visual dela. Só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a mochila aberta, ela abre a janela Atributos (V) atrás. Não compra, não vende, não gasta pontos. Para fora, só vai um número sorteado que conta quantas Sentinelas estão abertas, e dá para desligar aqui em cima.')];
     }]
   };
   function aplicar(j) {
@@ -1194,7 +1231,7 @@
   chrome.runtime.onMessage.addListener(m => { if (m && m.t === 'abrir') abrir(true, TELAS[m.aba] ? m.aba : 'agora'); else if (m && m.t === 'alternar') abrir(!aberto); else if (m && m.t === 'toast') toast(String(m.titulo), String(m.texto), I[m.item] ? m.item : null, TELAS[m.ir] ? m.ir : null); });
   chrome.storage.onChanged.addListener((mud, area) => { if (area !== 'local') return; for (const k in mud) if (k in G && mud[k].newValue !== undefined && mud[k].newValue !== null) { const e = ecos[k], pos = e ? e.indexOf(JSON.stringify(mud[k].newValue)) : -1; if (pos >= 0) { e.splice(0, pos + 1); continue; } if (k === 'ui' && edicao) continue; const n = mud[k].newValue; G[k] = k === 'ui' ? SENT_TELA.limpar(n) : k === 'chat' ? SENT_CHAT.limpar(n) : n; } });
   chrome.storage.local.get(Object.keys(G)).then(g => {
-    for (const k of ['arv', 'hunt', 'real', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole', 'lota', 'poder', 'bau', 'sessao', 'nov', 'atr', 'hist', 'marco', 'volta', 'golpe', 'fixa', 'sono', 'junta', 'xpm']) if (g[k]) G[k] = g[k]; if (g.base !== 241) { G.bolsa = null; G.faixas = {}; G.base = 241; if (g.bolsa || g.faixas) salvar('bolsa', 'faixas'); salvar('base'); } /* leituras antigas podiam ter o nível errado */
+    for (const k of ['arv', 'hunt', 'real', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole', 'lota', 'poder', 'bau', 'sessao', 'nov', 'atr', 'hist', 'marco', 'volta', 'golpe', 'fixa', 'sono', 'junta', 'xpm', 'conta']) if (g[k]) G[k] = g[k]; if (g.base !== 241) { G.bolsa = null; G.faixas = {}; G.base = 241; if (g.bolsa || g.faixas) salvar('bolsa', 'faixas'); salvar('base'); } /* leituras antigas podiam ter o nível errado */
     for (const id in G.sessao) for (const z in G.sessao[id]) if (G.sessao[id][z].xp < 100) { delete G.sessao[id][z]; salvar('sessao'); } // até a 2.6, "1,3 mi" era lido como 1
     G.drops = SENT_DROPS.limpar(g.drops, I); if (!Object.keys(g).length) { G.nov = VERSAO; salvar('nov'); } aplicar(g); soltarFixados();
     for (const id in G.xpm || {}) { const x = G.xpm[id]; if (x && Array.isArray(x.l) && x.l.length && Array.isArray(x.g) && Date.now() - x.em < 600e3) xpH[id] = x; } // F5 não recomeça a medida

@@ -53,7 +53,9 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 
 ## O que ela faz e não faz
 
-Ela lê a tela do jogo e muda o visual dela. **Ler o time** abre a mochila e a árvore de cada campeão só para ver. Só mexe nos itens quando você aperta **Equipar**, **Ler o time** ou **Desfazer**. Com a mochila aberta, ela abre a janela Atributos (V) do jogo atrás, para ler os números, e fecha junto. No objetivo Poder, põe cada campeão em foco enquanto equipa. Não compra, não vende, não gasta pontos e não envia dados para lugar nenhum. As configurações ficam no seu navegador.
+Ela lê a tela do jogo e muda o visual dela. **Ler o time** abre a mochila e a árvore de cada campeão só para ver. Só mexe nos itens quando você aperta **Equipar**, **Ler o time** ou **Desfazer**. Com a mochila aberta, ela abre a janela Atributos (V) do jogo atrás, para ler os números, e fecha junto. No objetivo Poder, põe cada campeão em foco enquanto equipa. Não compra, não vende, não gasta pontos. As configurações ficam no seu navegador.
+
+**O que sai do seu navegador:** só um número sorteado, trocado todo dia, que serve para mostrar quantas Sentinelas estão abertas agora. Ele vai para um servidor da própria Sentinela na Cloudflare a cada 5 minutos e é apagado depois que você fecha o jogo. Não vai nada da sua conta, do time ou do jogo. Dá para desligar em **Ajustes**. No Firefox nada é enviado, ela só lê o total.
 
 As builds e os ganhos em % são estimativas de um simulador feito com os números da [wiki](https://wiki.legendsidle.lol). Confirme o XP por hora no Hunt Analyzer do jogo.
 

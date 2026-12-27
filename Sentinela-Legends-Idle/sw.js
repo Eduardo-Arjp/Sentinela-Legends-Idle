@@ -18,6 +18,16 @@ async function abaNaTela() {
   return null;
 }
 
+// Soma das Sentinelas abertas. Vai só "oi" ou "tchau" e um número sorteado.
+const CONTA = 'https://sentinela-agora.legends-sentinela-idle.workers.dev/';
+chrome.runtime.onMessage.addListener((m, quem, responder) => {
+  if (quem.id !== chrome.runtime.id || !m || m.t !== 'contar' || !/^[0-9a-f]{32}$/.test(m.id)) return;
+  // No Firefox só lê o total: lá a extensão declara que não coleta nada.
+  fetch(CONTA, { ...(FIREFOX ? {} : { method: 'POST', body: (m.sair ? 'tchau ' : 'oi ') + m.id }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
+    .then(r => r.ok ? r.json() : null).then(j => responder({ agora: j && Number.isInteger(j.agora) && j.agora >= 0 ? j.agora : null })).catch(() => responder({ agora: null }));
+  return true;
+});
+
 chrome.runtime.onMessage.addListener((m, quem, responder) => {
   if (quem.id !== chrome.runtime.id || !m || m.t !== 'notificar') return;
   (async () => {

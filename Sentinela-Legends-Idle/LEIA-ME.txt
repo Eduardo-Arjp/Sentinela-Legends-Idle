@@ -56,7 +56,8 @@ O QUE TEM
 BOM SABER
 - Ela só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a
   mochila aberta, ela abre a janela Atributos (V) atrás. Não compra,
-  não vende, não gasta pontos e não manda nada para fora.
+  não vende, não gasta pontos. Para fora só vai um número sorteado, trocado todo dia,
+  que conta quantas Sentinelas estão abertas. Desligue em Ajustes, se quiser.
 - As builds e os ganhos em % são estimativas de um simulador feito com os números da
   wiki. Confirme o XP por hora no Hunt Analyzer (H).
 - Projeto de fã, sem ligação com a equipe do jogo.
