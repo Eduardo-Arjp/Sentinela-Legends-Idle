@@ -199,10 +199,15 @@ const SENT_ITENS = (() => {
     }
     memo.set(id, o); return o;
   }
+  // Itens que enchem de mana na caçada e viram outro na Fonte (360 de mana, 2.500 de ouro). Mantêm letra, refino, faixa e encaixes: já valem pelo que viram.
+  const VIRA = { manamune: 'muramana', 'archangels-staff': 'seraphs-embrace', 'winters-approach': 'fimbulwinter', 'whispering-circlet': 'diadem-of-songs' }, VEM = Object.fromEntries(Object.entries(VIRA).map(([a, b]) => [b, a])), fam = id => VIRA[id] || id;
+  // Gemas: melhor valor (100% de efetividade) por tipo do item; 0% vale 2/3 disso. Não mudam com a letra nem com o refino.
+  const GEMA = { ad: ['AD', 6, 2, .8], ap: ['AP', 11, 3.5, 1.4], critChance: ['crit', 5, 1.8, .7], critDamage: ['CD', 7.5, 2.5, 1], attackSpeed: ['AS', 6, 2, .8, 2], hp: ['HP', 80, 28, 11], armor: ['AR', 10.5, 3.5, 1.4], mr: ['RM', 10.5, 3.5, 1.4], abilityHaste: ['AH', 0, 0, 0, 1.5], moveSpeed: ['MS', 0, 0, 0, 6] };
   const fimDaFaixa = f => FAIXAS[FAIXAS.indexOf(f) + 1] || f + 50;
   function atributos(I, it, nivel) {
     const b = base(I, it.id), l = FORCA[it.l] || 1, q = l * (1 + REFINO[it.r || 0] / 100), f = it.f || 0, idade = f ? 1 / (1 + .12 * Math.max(0, nivel - fimDaFaixa(f)) / 50) : 1, o = {};
     for (const k in b) o[k] = b[k] * (k === 'PA' || k === 'PM' ? l : RAIZ[k] ? Math.sqrt(q) : q) * (ESC[k] ? idade : 1);
+    for (const [t, ef] of it.g || []) { const x = GEMA[t]; if (!x) continue; const v = b.MS ? x[4] || 0 : x[I[it.id].c === 'l' ? 1 : I[it.id].c === 'e' ? 2 : 3]; o[x[0]] = (o[x[0]] || 0) + v * (2 + Math.min(100, ef) / 100) / 3; }
     return o;
   }
   // Tipo do caminho pelos itens que ele pede: os talentos mudam de onde vem o dano.
@@ -218,24 +223,47 @@ const SENT_ITENS = (() => {
   function perfil(I, champ, ch, p) {
     const c = champ + p; if (memoR.has(c)) return memoR.get(c); const o = { ap: 0, ad: 0, at: 0, vida: 0 };
     for (const id of ch.p[p].s) if (I[id] && !base(I, id).MS) { const x = partes(I, id); if (x) for (const k in o) o[k] += x[k]; }
-    const mx = Math.max(...Object.values(o)) || 1; for (const k in o) o[k] /= mx; const r = { o, set: new Set([...ch.p[p].s, ...(ch.p[p].up || []).flat().map(x => x[1])]), it: new Map() }; // as trocas que renderam mais nos dois cálculos também são da build
+    const mx = Math.max(...Object.values(o)) || 1; for (const k in o) o[k] /= mx; const r = { o, set: new Set([...ch.p[p].s, ...ch.p[p].s.map(x => VEM[x]).filter(Boolean)]), it: new Map() }; // só o conjunto que o jogo mostra na árvore: palpite da minha conta não vira "da build"
     memoR.set(c, r); return r;
   }
   function combina(I, champ, ch, p, id) {
     const r = perfil(I, champ, ch, p); if (r.it.has(id)) return r.it.get(id); const x = partes(I, id); let v = .5;
     if (r.set.has(id)) v = 1; else if (x) { v = 0; for (const k in x) v += x[k] * r.o[k]; } r.it.set(id, v); return v;
   }
+  // Peça da build fraca (letra D ou C sem refino que compense) quase não ganha o bônus de ser da build. As centrais ganham sempre.
+  const daForca = (champ, p, x) => { const q = (FORCA[x.l] || 1) * (1 + REFINO[x.r || 0] / 100); return q >= .87 || eCore(champ, p, x.id) ? 14 : q >= .79 ? 6 : 1; };
   // Espaço vago vale o mesmo que item sem relação com a build: melhor ter algo do que nada.
   function rumo(I, champ, ch, p, itens) {
     let v = 0, n = 0; const set = perfil(I, champ, ch, p).set;
-    for (const x of itens) { if (base(I, x.id).MS) { v += set.has(x.id) ? 5 : 0; continue; } n++; v += set.has(x.id) ? 14 : -24 * (1 - combina(I, champ, ch, p, x.id)); }
+    for (const x of itens) { if (base(I, x.id).MS) { v += set.has(x.id) ? 5 : 0; continue; } n++; v += set.has(x.id) ? daForca(champ, p, x) : -24 * (1 - combina(I, champ, ch, p, x.id)); }
     return v - 24 * Math.max(0, 6 - n);
+  }
+  // Efeito ao contato fora do ataque básico: habilidades que contam como ataque e talentos que repetem uma parte dele. Devolve contatos por segundo.
+  const NATIVO = { irelia: 1, ezreal: 1, yasuo: 1, yone: 1 }, memoC = new Map(); // Q que leva o contato dos itens, pela página de interações
+  function repete(champ, ch, p) {
+    const c = champ + p; if (memoC.has(c)) return memoC.get(c); const l = [];
+    for (const t of ch.p[p].t) for (const f of String(t.e).split(/(?<=\.) /)) {
+      const partesF = f.split(';'); let gat = '';
+      for (const s of partesF) {
+        const g = /(ataque básico|\b[QWER]\b|abater|sofrer|usar uma habilidade)/.exec((/^(.*?):/.exec(s) || [])[1] || ''); if (g) gat = (/^(.*?):/.exec(s) || [])[1];
+        const m = /aplica (\d+)% dos efeitos ao contato/.exec(s); if (!m) continue; const cada = +(/uma vez a cada (\d+)\)/.exec(gat) || [0, 1])[1], alvos = +(/(?:em mais|nos) (\d+) monstros/.exec(s) || [0, 1])[1], vezes = +(/, (\d+) vezes/.exec(s) || [0, 1])[1];
+        l.push({ q: m[1] / 100 * alvos * vezes / cada, por: /ataque básico/.test(gat) ? 'A' : (/(?:usar|Quando|com) ([QWER])\b/.exec(gat) || [0, 'Q'])[1], rec: +(/Recarga: ([\d,]+) s/.exec(t.e) || [0, '0'])[1].replace(',', '.') });
+      }
+    }
+    memoC.set(c, l); return l;
   }
   // Vida que o Sion juntou nos abates desta caçada, sem a escala do nível. null = ainda não vi.
   let juntou = null; const juntar = v => { juntou = v > 0 ? v : null; };
   const vidaBase = n => n < 20 ? 600 + (n - 1) * 55 : 1645 + Math.min(300, (n - 20) * 1.3);
   // Avalia um conjunto de itens. Devolve as duas notas.
+  // A mesma conta se repete milhares de vezes num plano: guarda o resultado para não travar o jogo.
+  const contas = new Map();
   function avaliar(I, champ, ch, p, nivel, itens) {
+    let k = champ + p + '/' + nivel + '/' + (juntou || 0); for (const x of itens) k += '|' + x.id + x.l + (x.r || 0) + '.' + (x.f || 0) + (x.g ? JSON.stringify(x.g) : '') + (x.sem ? '!' + x.sem : '');
+    let v = contas.get(k); if (!v) { if (contas.size > 30000) contas.clear(); v = Object.freeze(avaliar0(I, champ, ch, p, nivel, itens)); contas.set(k, v); } return v;
+  }
+  function avaliar0(I, champ, ch, p, nivel, itens) {
+    itens = itens.map(x => VIRA[x.id] && I[VIRA[x.id]] ? { ...x, id: VIRA[x.id] } : x);
     const c = CLS[champ], longe = LONGE.has(champ), T = tipo(I, ch, p), n = Math.max(1, nivel), s = { AD: 0, AP: 0, HP: 0, AS: 0, crit: 0, CD: 0, AH: 0, LET: 0, PA: 0, PM: 0, PMf: 0, AR: 0, RM: 0, RV: 0, VU: 0, MS: 0, MSp: 0, MANA: 0, ADAP: 0, TEN: 0, CE: 0, APp: 0 };
     const sc = { AD: 0 }, fx = [];
     for (const it of itens) {
@@ -270,9 +298,11 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
       if (vira) { const d = vira * (.045 * al(3) * c[0] * .4 + .02 * Math.min(1, n / 100) * al(4)); somaH(d, true); } // talentos que transformam vida em dano
       if (T.contato) { const d = as * (18 + .1 * s.AP + .08 * bAD) * c[2]; bas += d; soma(d, true); }
       let am = 1, amh = 1, ammm = 1, lam = 0, vidaEf = 0, ms = 0;
+      const cdQ = Math.min(...K[champ].map(k => k[6]).filter(x => x > 0), 12), usoQ = champ === 'yasuo' || champ === 'yone' ? as * .55 : ah / Math.max(1, cdQ), taxaDe = { A: as, Q: usoQ, W: ah / 13, E: ah / 11, R: ah / 80 };
+      const toques = as + (NATIVO[champ] ? usoQ : 0) + repete(champ, ch, p).reduce((n, x) => n + x.q * Math.min(taxaDe[x.por], x.rec ? 1 / x.rec : 9), 0) * Math.min(1, n / 120); // os talentos abrem aos poucos
       for (const [f, e, id] of fx) {
         const r = longe && f.r ? f.r : 1, chefe = f.mcSo ? (farm ? .12 : .6) : 1;
-        if (f.h) { const [a, ap, ad, hp, t, raro] = f.h, v = (a / e + ap * s.AP + ad * AD * (ad ? mc : 1) + pv(hp, id, e)) * r * al(t) * as * (raro || 1) * c[2]; ite += v; soma(v, !(ad > 0)); }
+        if (f.h) { const [a, ap, ad, hp, t, raro] = f.h, v = (a / e + ap * s.AP + ad * AD * (ad ? mc : 1) + pv(hp, id, e)) * r * al(t) * toques * (raro || 1) * c[2]; ite += v; soma(v, !(ad > 0)); }
         if (f.e) { const [a, ap, ad, hp, t, seg, minha, bonus] = f.e, v = (a / e + ap * s.AP + ad * AD + pv(hp, id, e) + (minha || 0) * (hpB + s.HP) + (bonus || 0) * s.HP) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, ap > 0 || !ad); }
         if (f.q) { const [a, ap, hp, t] = f.q, v = (a / e + ap * s.AP + pv(hp, id, e)) * al(t) * .7 * c[2]; ite += v; soma(v, true); }
         if (f.l) lam = Math.max(lam, f.l[0] / e + f.l[1] * s.AP + f.l[2] * adB + pv(f.l[3], id, e));
@@ -312,10 +342,14 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const cam = ch.p[p], r = perfil(I, champ, ch, p), f = F[it.id], [g, d] = muda(I, nivel, it, sai), x = partes(I, it.id), frases = [];
     const vira = /Vida/.test(cam.dep) && x && x.vida > .4 ? ', que transforma vida em dano' : /Armadura/.test(cam.dep) && base(I, it.id).AR ? ', que transforma armadura em dano' : '';
     if (sai && sai.id === it.id) frases.push('É o mesmo item, numa versão mais forte.');
+    else if (eCore(champ, p, it.id)) frases.push(`É item central da build de ${cam.n}${vira}: é o que mais combina com os talentos.`);
     else if (r.set.has(it.id)) frases.push(`É da build de ${cam.n}${vira}.`);
     else if (combina(I, champ, ch, p, it.id) >= .6 && x) { const k = Object.keys(x).sort((a, b) => x[b] * r.o[b] - x[a] * r.o[a])[0]; frases.push(`Combina com ${cam.n}${vira || `, que usa ${PEDE[k]}`}.`); }
     else if (!sai) frases.push(`Não é da build de ${cam.n}, mas é melhor do que o espaço vazio.`);
     else frases.push(base(I, it.id).MS ? 'São as melhores botas que você tem para ele.' : `Não é da build de ${cam.n}. Serve até cair um item dela.`);
+    if (sai && cam.s.includes(fam(sai.id)) && !cam.s.includes(fam(it.id))) frases.unshift(ORDEM.indexOf(it.l) - ORDEM.indexOf(sai.l) >= 2 ? `${I[sai.id].n} faz parte da build, mas o seu é muito fraco (letra ${sai.l}). Troque e volte para ele quando cair um melhor.` : `${I[sai.id].n} faz parte da build, mas hoje este rende mais, e o Poder do jogo também sobe.`);
+    if (VIRA[it.id]) frases.push(`Vira ${I[VIRA[it.id]].n}: encha 360 de mana na caçada e evolua na Fonte. A conta já é com ele pronto.`);
+    if (it.g || sai && sai.g) frases.push('Já conta as gemas.');
     if (g || d) frases.push(`${g ? 'Ganha ' + g : ''}${g && d ? '; perde ' : d ? 'Perde ' : ''}${d}.`);
     if (f && f.w && !(f.longe && !LONGE.has(champ)) && !(sai && sai.id === it.id)) frases.push(f.w);
     return frases.join('\n');
@@ -324,14 +358,14 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
      Devolve, para cada nota, a melhor troca e as seguintes, já com o motivo. */
   const MODOS = ['farm', 'dano', 'poder'];
   function melhores(I, champ, ch, p, nivel, bolsa, usa) {
-    const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f, x.min, x.ok].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return serve(I, x, nivel); });
+    const vistos = new Set(), cand = bolsa.filter(x => { const k = [x.id, x.l, x.r, x.f, x.min, x.ok, x.g].join(); if (vistos.has(k) || !I[x.id] || !I[x.id].a.length) return false; vistos.add(k); return serve(I, x, nivel); });
     // sem saber o que ele veste, mede em cima de metade do conjunto recomendado, sem mostrar ganho
     const sabe = !!usa, ref = sabe ? usa.filter(x => I[x.id]) : ch.p[p].s.filter(id => I[id] && !bota(I, id)).slice(0, 3).map(id => ({ id, l: 'C', r: 0, f: Math.min(20, nivel) }));
     const zero = avaliar(I, champ, ch, p, nivel, ref), sai = { farm: [], dano: [], poder: [], botaFarm: [], botaDano: [], botaPoder: [] };
     for (const it of cand) {
-      const eB = bota(I, it.id), igual = sabe && ref.find(x => x.id === it.id), lado = sabe ? ref.filter(x => bota(I, x.id) === eB) : ref.filter(x => x.id === it.id), cheio = sabe ? lado.length >= (eB ? 1 : 6) : lado.length > 0;
+      const eB = bota(I, it.id), igual = sabe && ref.find(x => fam(x.id) === fam(it.id)), lado = sabe ? ref.filter(x => bota(I, x.id) === eB) : ref.filter(x => x.id === it.id), cheio = sabe ? lado.length >= (eB ? 1 : 6) : lado.length > 0;
       const ops = igual ? [igual] : cheio ? lado : [null], m = {};
-      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of MODOS) { const cru = v[k] - zero[k], g = cru + v.rumo - zero.rumo; if (sabe && o && (cru < -perde(I, ch, p, nivel, [o], [it]) || empata({ ch, p }, o, it, g))) continue; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, cru, conj }; } }
+      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of MODOS) { const cru = v[k] - zero[k], g = cru + v.rumo - zero.rumo; if (sabe && o && (cru < -perde(I, ch, p, nivel, [o], [it]) || empata({ champ, ch, p }, o, it, g))) continue; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, cru, conj }; } }
       for (const k of MODOS) if (m[k]) { m[k].nota = m[k].g; sai[eB ? 'bota' + k[0].toUpperCase() + k.slice(1) : k].push(m[k]); }
     }
     for (const k in sai) {
@@ -365,11 +399,35 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   // Ser da build não basta: o conjunto novo tem de ganhar do que ele usava em pelo menos um dos três objetivos.
   const piorTudo = (v, v0) => !!v0 && MODOS.every(k => v[k] < v0[k] - .01);
   // Trocar uma peça da build por outra da mesma build só vale com ganho claro: menos que isto é erro de estimativa, e o item central ficava indo e voltando.
-  const EMPATE = 5, daBuild = (e, x) => !!x && e.ch.p[e.p].s.includes(x.id), empata = (e, sai, it, g) => daBuild(e, sai) && daBuild(e, it) && sai.id !== it.id && emPct(g) < EMPATE;
+  // Em cadeia (build > meio-termo > item de fora) a conta é sempre contra a peça da build que estava no espaço.
+  function burla(I, e, i, it, modo) {
+    const o = e.era && e.era[i]; if (!o || o === e.usa[i] || o === it || !daBuild(e, o)) return false;
+    const val = x => { const c = e.usa.slice(); c[i] = x; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)); return v[modo] + v.rumo; };
+    return empata(e, o, it, val(it) - val(o));
+  }
+  // Cópia mais fraca do mesmo item nunca entra no lugar da mais forte.
+  const vigor = x => (FORCA[x.l] || 1) * (1 + REFINO[x.r || 0] / 100), copiaPior = (sai, it) => !!sai && fam(sai.id) === fam(it.id) && vigor(it) < vigor(sai) - 1e-9 && !(sai.f && it.f && sai.f < it.f);
+  // Peça central que está na mochila entra no lugar de item de fora da build, mesmo que a estimativa empate ou perca até 5%: os talentos dela pesam mais do que eu consigo calcular. Vale do nível 50 em diante e se ela não for 2 letras mais fraca.
+  const entraCore = (e, sai, it) => !!sai && e.nivel >= 50 && eCore(e.champ, e.p, it.id) && fam(sai.id) !== fam(it.id) && !daBuild(e, sai) && ORDEM.indexOf(sai.l) - ORDEM.indexOf(it.l) < 2;
+  // O jogo mostra que o Poder cai e a estimativa sobe menos de 5%: não vale mexer.
+  const contraJogo = (e, sai, it, ganho) => { if (!e.dif || !sai || fam(sai.id) === fam(it.id)) return false; const r = e.dif(it, sai); return r !== null && r < 0 && emPct(ganho) < EMPATE; };
+  // Peças centrais de cada caminho: as que mais talentos da árvore citam em "Brilha com" (3 ou mais), e as que juntam força na caçada. Só saem por uma cópia melhor delas mesmas.
+  const CORE = {ahri:['horizon-focus','guinsoos-rageblade','heartsteel spirit-visage'],'aurelion-sol':['cosmic-drive','black-hole-gauntlet','detonation-orb'],braum:['wits-end madreds-bloodrazor','heartsteel','everfrost'],darius:['','','liandrys-torment'],draven:['infinity-edge','liandrys-torment','youmuus-ghostblade'],ezreal:['blade-of-the-ruined-king','ludens-echo','iceborn-gauntlet fimbulwinter frozen-heart'],galio:['','heartsteel','terminus malady'],garen:['stormrazor','titanic-hydra',''],irelia:['blade-of-the-ruined-king wits-end guinsoos-rageblade','titanic-hydra iceborn-gauntlet','liandrys-torment'],katarina:['liandrys-torment','blade-of-the-ruined-king','goredrinker deaths-dance'],locke:['lich-bane','liandrys-torment','heartsteel spirit-visage'],lulu:['horizon-focus','heartsteel','nashors-tooth malady'],lux:['malignance horizon-focus','radiant-virtue','nashors-tooth blackfire-torch malady'],singed:['liandrys-torment blackfire-torch','unending-despair','nashors-tooth'],sion:['heartsteel overlords-bloodmail','','blade-of-the-ruined-king'],twitch:['infinity-edge','liandrys-torment shadowflame','blade-of-the-ruined-king madreds-bloodrazor'],yasuo:['infinity-edge','titanic-hydra','liandrys-torment'],yone:['infinity-edge','blade-of-the-ruined-king','nashors-tooth malady'],zeri:['statikk-shiv','dead-mans-plate heartsteel','statikk-shiv']};
+  const eCore = (champ, p, id) => (CORE[champ] && CORE[champ][p] || '').split(' ').includes(fam(id));
+  // Tirar peça da build por item de fora: só se o Poder que o jogo mostra sobe de verdade (1% ou mais). Sem ver esse número, só com 2 letras ou mais de vantagem.
+  const ORDEM = ['D', 'C', 'B', 'A', 'S', 'SS', 'SSS'];
+  const EMPATE = 5, daBuild = (e, x) => !!x && (e.ch.p[e.p].s.includes(x.id) || e.ch.p[e.p].s.includes(fam(x.id)));
+  function empata(e, sai, it, g) {
+    if (!daBuild(e, sai) || sai.id === it.id) return false; if (eCore(e.champ, e.p, sai.id) && fam(sai.id) !== fam(it.id)) return true; if (daBuild(e, it)) return emPct(g) < EMPATE;
+    const real = e.dif && e.tot ? e.dif(it, sai) : null; if (real !== null) return real / e.tot < .01 || emPct(g) < EMPATE;
+    return ORDEM.indexOf(it.l) - ORDEM.indexOf(sai.l) < 2 || emPct(g) < 10;
+  }
   function trocaPara(I, e, it, modo, zero) {
-    const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
-    for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null; if (piorTudo(v, e.ini)) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
-      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if (!m || g > m.g) m = { it, i, g }; }
+    const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && fam(x.id) === fam(it.id)), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
+    for (const i of ops) { const y = e.usa[i]; if (copiaPior(y, it) || y && eCore(e.champ, e.p, y.id) && fam(y.id) !== fam(it.id)) continue; const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null;
+      if (entraCore(e, y, it) && MODOS.every(k => emPct(v[k] - zero[k]) > -5) && (real === null || real / (e.tot || 1500) > -.05)) { const g = 60 + v[modo] - zero[modo]; if (!m || g > m.g) m = { it, i, g }; continue; }
+      if (piorTudo(v, e.ini) || contraJogo(e, y, it, v[modo] - zero[modo])) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
+      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if ((!m || g > m.g || !y && g >= m.g) && !(real === null && burla(I, e, i, it, modo))) m = { it, i, g }; }
     return m;
   }
   // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
@@ -390,13 +448,13 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   function melhorarDivisao(I, time, saco, folga) {
     const l = time.filter(e => !(e.modo === 'poder' && e.dif)); if (l.length < 2) return;
     const val = (e, u) => { const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); return { n: v[e.modo] + v.rumo, p: v.poder, r: v[e.modo], u, t: v }; }, com = (e, i, it) => { const u = e.usa.slice(); u[i] = it; return u; };
-    const cabe = (e, i, it) => it && bota(I, it.id) === (i === 6) && serve(I, it, e.nivel) && !e.usa.some((x, j) => x && j !== i && x.id === it.id), nao = new Set();
-    for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => !piorTudo(v.t, e.ini) && v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(I, e.ch, e.p, e.nivel, e.v0.u, v.u) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
+    const cabe = (e, i, it) => it && bota(I, it.id) === (i === 6) && serve(I, it, e.nivel) && !copiaPior(e.usa[i], it) && !e.usa.some((x, j) => x && j !== i && fam(x.id) === fam(it.id)), nao = new Set();
+    for (const e of l) { e.v0 = val(e, e.base || e.era); e.v = val(e, e.usa); } const bom = (e, v) => !piorTudo(v.t, e.ini) && v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(I, e.ch, e.p, e.nivel, e.v0.u, v.u) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
     for (let volta = 0; volta < 8; volta++) {
-      const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && !empata(f, f.usa[j], it, v.n - f.v.n) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
+      const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok, it.g].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && !contraJogo(f, f.usa[j], it, v.r - f.v.r) && !empata(f, f.usa[j], it, v.n - f.v.n) && !burla(I, f, j, it, f.modo) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
       let m = null;
       for (const e of l) for (const f of l) if (e !== f) for (let j = 0; j < 7; j++) { const y = f.usa[j]; if (!y) continue; for (let i = 0; i < 7; i++) {
-        if (!e.usa[i] || !cabe(e, i, y)) continue; const ve = val(e, com(e, i, y)); if (!bom(e, ve) || ve.n <= e.v.n || empata(e, e.usa[i], y, ve.n - e.v.n)) continue; const x = e.usa[i], ops = [resto(f, j)]; if (cabe(f, j, x)) { const v = val(f, com(f, j, x)); if (bom(f, v) && !empata(f, y, x, v.n - f.v.n)) ops.push({ it: x, v }); }
+        if (!e.usa[i] || !cabe(e, i, y)) continue; const ve = val(e, com(e, i, y)); if (!bom(e, ve) || ve.n <= e.v.n || contraJogo(e, e.usa[i], y, ve.r - e.v.r) || empata(e, e.usa[i], y, ve.n - e.v.n) || burla(I, e, i, y, e.modo)) continue; const x = e.usa[i], ops = [resto(f, j)]; if (cabe(f, j, x)) { const v = val(f, com(f, j, x)); if (bom(f, v) && !contraJogo(f, y, x, v.r - f.v.r) && !empata(f, y, x, v.n - f.v.n) && !burla(I, f, j, x, f.modo)) ops.push({ it: x, v }); }
         for (const o of ops) if (o) { const g = ve.n - e.v.n + o.v.n - f.v.n, k = [e.champ, f.champ, i, j, volta, o.it.id, o.it.l, o.it.r].join(); if (g >= 2 && !nao.has(k) && (!m || g > m.g)) m = { g, e, f, i, j, x, y, o, ve, k }; }
       } }
       if (!m) break; const { e, f, i, j, x, y, o } = m, antes = [e.usa, f.usa]; e.usa = com(e, i, y); f.usa = com(f, j, o.it);
@@ -409,22 +467,56 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const l = usa.filter(x => I[x.id]), z = avaliar(I, champ, ch, p, nivel, l)[modo];
     return l.filter(x => I[x.id].c === 'l' && (x.r || 0) < ate && !(x.f && fimDaFaixa(x.f) < nivel)).map(x => { const r = x.r || 0, g = emPct(avaliar(I, champ, ch, p, nivel, l.map(y => y === x ? { ...x, r: r + 1 } : y))[modo] - z), o = custo(x.l, r); return { it: x, de: r, g, o, nota: g / o }; }).filter(x => x.g > 0).sort((a, b) => b.nota - a.nota);
   }
-  // Cada campeão pode ter o próprio objetivo (g.modo); sem ele, vale o do time.
-  function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true) {
-    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, modo: g.modo || modo, usa, era: usa.slice(), ini: usa.some(Boolean) ? avaliar(I, g.champ, g.ch, g.p, g.nivel, usa.filter(Boolean)) : null }; });
+  // Quantas trocas do plano deixam o campeão pior em farm, dano e poder.
+  function temRuim(I, time) {
+    let n = 0; for (const e of time) { const b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)); for (let i = 0; i < 7; i++) if (e.usa[i] !== e.era[i] && !(e.usa[i] && entraCore(e, e.era[i], e.usa[i]))) { const u = e.usa.slice(); u[i] = e.era[i]; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); if (MODOS.every(m => emPct(b[m] - v[m]) <= -.5)) n++; } }
+    return n;
+  }
+  // so = 'sim': divide peças entre campeões. 'bolsa': cada um pega da mochila e do que os outros largam. 'sozinho': ninguém pega o que outro largou.
+  function montar(I, grupo, bolsa, modo, minimo, folga, so) {
+    const dono = new Map(), dividir = so === 'sim', saco = bolsa.map(x => ({ ...x })), nota = (e, u) => u.some(Boolean) ? avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)) : null, time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, modo: g.modo || modo, usa, era: usa.slice(), ini: nota(g, usa) }; });
+    const chave = x => [x.id, x.l, x.r, x.f, x.min, x.ok, x.g].join();
     const melhor = e => {
       const zero = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), vistos = new Set(); let m = null;
-      for (const it of saco) { const k = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, e.modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
+      for (const it of saco) { if (dono.has(it) && dono.get(it) !== e) continue; const k = chave(it); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, e.modo, zero); if (x && !e.usa[x.i]) { const c = e.usa.slice(); c[x.i] = it; x.g += .02 * (avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)).farm - zero.farm) + .001; } if (x && emPct(x.g) >= (!e.usa[x.i] ? 0 : e.usa[x.i] && fam(e.usa[x.i].id) === fam(it.id) ? Math.min(minimo, .2) : minimo) && (!m || x.g > m.g)) m = x; }
       return m;
     };
-    const ach = new Map();
-    for (let volta = 0; volta < 40; volta++) {
-      for (const e of time) if (!ach.has(e)) ach.set(e, melhor(e));
-      const e = time.filter(x => ach.get(x)).sort((a, b) => ach.get(b).g - ach.get(a).g)[0]; if (!e) break;
-      const { it, i } = ach.get(e), sai = e.usa[i]; e.usa[i] = it; saco.splice(saco.indexOf(it), 1); if (sai) saco.push(sai);
-      ach.delete(e); for (const o of time) if (sai || (ach.get(o) || {}).it === it) ach.delete(o);
+    for (let rodada = 0; rodada < 5; rodada++) { // repete até assentar: o que sobrar aqui ele pediria de novo depois de equipar
+      const antes = time.map(e => e.usa.slice()), ach = new Map();
+      for (let volta = 0; volta < 40; volta++) {
+        for (const e of time) if (!ach.has(e)) ach.set(e, melhor(e));
+        const e = time.filter(x => ach.get(x)).sort((a, b) => ach.get(b).g - ach.get(a).g)[0]; if (!e) break;
+        const { it, i } = ach.get(e), sai = e.usa[i]; e.usa[i] = it; saco.splice(saco.indexOf(it), 1); if (sai) { saco.push(sai); if (so === 'sozinho' && e.era.includes(sai)) dono.set(sai, e); }
+        ach.delete(e); for (const o of time) if (sai || (ach.get(o) || {}).it === it) ach.delete(o);
+      }
+      if (dividir) melhorarDivisao(I, time, saco, folga); desfazerRuins(I, time, saco);
+      if (time.every((e, n) => e.usa.every((x, i) => x === antes[n][i]))) break;
+      for (const e of time) { e.base = e.usa.slice(); e.ini = nota(e, e.usa); }
     }
-    melhorarDivisao(I, time, saco, folga);
+    return { time, saco };
+  }
+  // Cada campeão pode ter o próprio objetivo (g.modo); sem ele, vale o do time.
+  // Última conferência, sem o bônus de "é da build": troca que piora farm, dano e poder volta. Se a peça antiga foi para outro campeão, só fica lá se o time ganhar com isso.
+  function desfazerRuins(I, time, saco) {
+    const v = (e, usa) => avaliar(I, e.champ, e.ch, e.p, e.nivel, usa.filter(Boolean)), rep = u => { const l = u.filter(Boolean).map(x => fam(x.id)); return new Set(l).size < l.length; };
+    let algum = false; const pior = (a, b) => MODOS.every(m => a[m] <= b[m] + 1e-9);
+    for (let volta = 0; volta < 20; volta++) {
+      let fez = false;
+      for (const e of time) for (let i = 0; i < 7 && !fez; i++) {
+        const o = e.era[i], x = e.usa[i]; if (!o || !x || o === x) continue; const ue = e.usa.slice(); ue[i] = o; if (rep(ue)) continue;
+        const agora = v(e, e.usa), antes = v(e, ue); if (!pior(agora, antes) || entraCore(e, o, x)) continue;
+        const k = saco.indexOf(o); if (k >= 0) { saco.splice(k, 1, x); e.usa = ue; fez = true; continue; }
+        for (const f of time) { const j = f === e ? -1 : f.usa.indexOf(o); if (j < 0) continue; const y = f.era[j], uf = f.usa.slice(), s = y ? saco.indexOf(y) : -1; if (y && s < 0 && y !== x) continue; uf[j] = y || null; if (rep(uf)) continue;
+          const perdeF = v(f, f.usa)[f.modo] - v(f, uf)[f.modo], ganhaE = antes[e.modo] - agora[e.modo]; if (ganhaE <= perdeF) continue;
+          if (y && y !== x) saco.splice(s, 1); if (y !== x) saco.push(x); e.usa = ue; f.usa = uf; fez = true; break; }
+      }
+      if (!fez) break; algum = true;
+    }
+    return algum;
+  }
+  function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true) {
+    let { time, saco } = montar(I, grupo, bolsa, modo, minimo, folga, 'sim'), ruins = temRuim(I, time);
+    for (const so of ['bolsa', 'sozinho']) { if (!ruins) break; const b = montar(I, grupo, bolsa, modo, minimo, folga, so), n = temRuim(I, b.time); if (n < ruins) { ({ time, saco } = b); ruins = n; } } // dividir peças entre campeões às vezes prejudica um deles: aí cada um só pega da mochila
     const { passos } = ordenar(time, folga), naBolsa = new Set(saco);
     const quem = time.map(e => {
       const a = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.era.filter(Boolean)), b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), meus = passos.filter(x => x.champ === e.champ && x.it);
@@ -439,7 +531,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     return itens.map(it => {
       const x = I[it.id], k = it.id + '/' + it.l + '/' + it.r; if (!x || it.t || it.r > 0 || x.c === 'l' || !['b', 'e'].includes(x.c) || ordem.indexOf(it.l) < 0 || ordem.indexOf(it.l) >= 3) return 'fica';
       if (falta.get(k) > 0) { falta.set(k, falta.get(k) - 1); return 'fica'; }
-      if (build.has(it.id)) return 'fica'; const p = preco ? preco(it) : null; if (p >= 15000) return 'ver';
+      if (build.has(it.id) || build.has(fam(it.id))) return 'fica'; const p = preco ? preco(it) : null; if (p >= 15000) return 'ver';
       return x.c === 'b' ? 'vender' : it.l === 'B' || p === null ? 'ver' : 'vender';
     });
   }
@@ -458,6 +550,6 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const nota = [0, 1, 2].map(p => { const r = perfil(I, champ, ch, p).o, t = Object.values(r).reduce((a, b) => a + b, 0) || 1; let s = 0; for (const k in o) s += Math.min(o[k] / n, r[k] / t); return s + .08 * new Set(l.map(x => x.id).filter(x => ch.p[p].s.includes(x))).size; }), or = [0, 1, 2].sort((a, b) => nota[b] - nota[a]);
     return nota[or[0]] >= .5 && nota[or[0]] - nota[or[1]] >= .4 ? or[0] : null;
   }
-  return { juntar, vidaBase, peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { eCore, VIRA, VEM, fam, juntar, vidaBase, peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;
