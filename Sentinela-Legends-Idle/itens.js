@@ -76,7 +76,7 @@ const SENT_ITENS = (() => {
     'blade-of-the-ruined-king': { h: [0, 0, 0, .05, 1], w: 'Cada ataque tira uma fatia da vida atual do monstro.' },
     'flesheater': { m: .06, w: 'Vai quebrando a defesa do monstro a cada golpe.' },
     'actualizer': { mh: .1, x: { AH: 6 }, w: 'Gasta mana para as habilidades baterem mais e voltarem antes.' },
-    'heartsteel': { e: [180, 0, 0, .03, 1, 30], d: 150, mcSo: 1, w: 'Ganha vida para sempre na caçada a cada elite ou chefe.' },
+    'heartsteel': { x: { HP: 400 }, e: [180, 0, 0, 0, 1, 30, .06], mcSo: 1, w: 'Junta até 400 de vida por caçada em líder, elite e chefe (cresce com o nível). Zera ao morrer ou trocar de zona.' },
     'crown-of-the-shattered-queen': { d: 150, w: 'Segura quase todo o primeiro golpe de elite e chefe.' },
     'anathemas-chains': { d: 120, w: 'Apanha 30% menos de um elite ou chefe.' },
     'dead-mans-plate': { e: [44, 0, 1, 0, 1, 7], w: 'Andar entre os bandos carrega um golpe forte.' },
@@ -87,12 +87,12 @@ const SENT_ITENS = (() => {
     'black-cleaver': { m: .07, w: 'Vai quebrando a armadura do monstro a cada golpe.' },
     'deaths-dance': { d: 150, w: 'Divide o dano recebido, então ele aguenta mais.' },
     'nashors-tooth': { h: [28, .15, 0, 0, 1], w: 'Cada ataque soma dano mágico que cresce com o poder de habilidade.' },
-    'unending-despair': { e: [30, 0, 0, 0, 4, 4], d: 100, w: 'Fere os monstros em volta e cura com isso.' },
+    'unending-despair': { e: [0, 0, 0, 0, 4, 4, 0, .03], d: 100, w: 'Fere os monstros em volta e cura com isso.' },
     'malady': { h: [17, .1, 0, 0, 1], m: .03, w: 'Cada ataque soma dano mágico e enfraquece a defesa do monstro.' },
     'eclipse': { e: [0, 0, 0, .08, 1, 6], d: 80, mcSo: 1, w: 'Tira um pedaço da vida de elite e chefe e dá escudo.' },
     'ludens-echo': { e: [138, .05, 0, 0, 5, 12], w: 'As habilidades soltam 6 ecos que acertam o grupo todo.' },
-    'sunfire-aegis': { e: [30, 0, 0, 0, 3, 1], w: 'Queima sem parar todos os monstros em volta.' },
-    'hollow-radiance': { e: [20, 0, 0, 0, 3, 1], w: 'Queima sem parar todos os monstros em volta.' },
+    'sunfire-aegis': { e: [36, 0, 0, 0, 3, 1, 0, .025], w: 'Queima sem parar todos os monstros em volta.' },
+    'hollow-radiance': { e: [21, 0, 0, 0, 3, 1, 0, .0125], w: 'Queima sem parar todos os monstros em volta.' },
     'hemomancers-helm': { d: 200, w: 'Cura com o dano causado, então ele não precisa parar.' },
     'atmas-impaler': { x: { AD: 28 }, w: 'Transforma vida em dano de ataque.' },
     'shield-of-molten-stone': { d: 150, w: 'Multiplica a armadura e bloqueia ataques.' },
@@ -273,7 +273,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
       for (const [f, e, id] of fx) {
         const r = longe && f.r ? f.r : 1, chefe = f.mcSo ? (farm ? .12 : .6) : 1;
         if (f.h) { const [a, ap, ad, hp, t, raro] = f.h, v = (a / e + ap * s.AP + ad * AD * (ad ? mc : 1) + pv(hp, id, e)) * r * al(t) * as * (raro || 1) * c[2]; ite += v; soma(v, !(ad > 0)); }
-        if (f.e) { const [a, ap, ad, hp, t, seg] = f.e, v = (a / e + ap * s.AP + ad * AD + pv(hp, id, e)) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, ap > 0 || !ad); }
+        if (f.e) { const [a, ap, ad, hp, t, seg, minha, bonus] = f.e, v = (a / e + ap * s.AP + ad * AD + pv(hp, id, e) + (minha || 0) * (hpB + s.HP) + (bonus || 0) * s.HP) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, ap > 0 || !ad); }
         if (f.q) { const [a, ap, hp, t] = f.q, v = (a / e + ap * s.AP + pv(hp, id, e)) * al(t) * .7 * c[2]; ite += v; soma(v, true); }
         if (f.l) lam = Math.max(lam, f.l[0] / e + f.l[1] * s.AP + f.l[2] * adB + pv(f.l[3], id, e));
         if (f.m) am *= 1 + f.m; if (f.mc) am *= 1 + f.mc * (farm ? .12 : .6); if (f.mh) amh += f.mh; if (f.mm) ammm += f.mm; if (f.d) vidaEf += f.d; if (f.ms) ms += f.ms;
@@ -331,7 +331,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     for (const it of cand) {
       const eB = bota(I, it.id), igual = sabe && ref.find(x => x.id === it.id), lado = sabe ? ref.filter(x => bota(I, x.id) === eB) : ref.filter(x => x.id === it.id), cheio = sabe ? lado.length >= (eB ? 1 : 6) : lado.length > 0;
       const ops = igual ? [igual] : cheio ? lado : [null], m = {};
-      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of MODOS) { const cru = v[k] - zero[k], g = cru + v.rumo - zero.rumo; if (sabe && o && cru < -perde(I, ch, p, nivel, [o], [it])) continue; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, cru, conj }; } }
+      for (const o of ops) { const conj = o ? ref.map(x => x === o ? it : x) : [...ref, it], v = avaliar(I, champ, ch, p, nivel, conj); for (const k of MODOS) { const cru = v[k] - zero[k], g = cru + v.rumo - zero.rumo; if (sabe && o && (cru < -perde(I, ch, p, nivel, [o], [it]) || empata({ ch, p }, o, it, g))) continue; if (!m[k] || g > m[k].g) m[k] = { it, sai: o, g, cru, conj }; } }
       for (const k of MODOS) if (m[k]) { m[k].nota = m[k].g; sai[eB ? 'bota' + k[0].toUpperCase() + k.slice(1) : k].push(m[k]); }
     }
     for (const k in sai) {
@@ -364,10 +364,12 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   const emPct = g => (Math.exp(g / 100) - 1) * 100, queda = d => (1 - Math.exp(-d / 100)) * 100; // diferença em log vira % de ganho ou de perda
   // Ser da build não basta: o conjunto novo tem de ganhar do que ele usava em pelo menos um dos três objetivos.
   const piorTudo = (v, v0) => !!v0 && MODOS.every(k => v[k] < v0[k] - .01);
+  // Trocar uma peça da build por outra da mesma build só vale com ganho claro: menos que isto é erro de estimativa, e o item central ficava indo e voltando.
+  const EMPATE = 5, daBuild = (e, x) => !!x && e.ch.p[e.p].s.includes(x.id), empata = (e, sai, it, g) => daBuild(e, sai) && daBuild(e, it) && sai.id !== it.id && emPct(g) < EMPATE;
   function trocaPara(I, e, it, modo, zero) {
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
     for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null; if (piorTudo(v, e.ini)) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
-      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if (!m || g > m.g) m = { it, i, g }; }
+      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if (!m || g > m.g) m = { it, i, g }; }
     return m;
   }
   // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
@@ -391,10 +393,10 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const cabe = (e, i, it) => it && bota(I, it.id) === (i === 6) && serve(I, it, e.nivel) && !e.usa.some((x, j) => x && j !== i && x.id === it.id), nao = new Set();
     for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => !piorTudo(v.t, e.ini) && v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(I, e.ch, e.p, e.nivel, e.v0.u, v.u) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
     for (let volta = 0; volta < 8; volta++) {
-      const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
+      const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && !empata(f, f.usa[j], it, v.n - f.v.n) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
       let m = null;
       for (const e of l) for (const f of l) if (e !== f) for (let j = 0; j < 7; j++) { const y = f.usa[j]; if (!y) continue; for (let i = 0; i < 7; i++) {
-        if (!e.usa[i] || !cabe(e, i, y)) continue; const ve = val(e, com(e, i, y)); if (!bom(e, ve) || ve.n <= e.v.n) continue; const x = e.usa[i], ops = [resto(f, j)]; if (cabe(f, j, x)) { const v = val(f, com(f, j, x)); if (bom(f, v)) ops.push({ it: x, v }); }
+        if (!e.usa[i] || !cabe(e, i, y)) continue; const ve = val(e, com(e, i, y)); if (!bom(e, ve) || ve.n <= e.v.n || empata(e, e.usa[i], y, ve.n - e.v.n)) continue; const x = e.usa[i], ops = [resto(f, j)]; if (cabe(f, j, x)) { const v = val(f, com(f, j, x)); if (bom(f, v) && !empata(f, y, x, v.n - f.v.n)) ops.push({ it: x, v }); }
         for (const o of ops) if (o) { const g = ve.n - e.v.n + o.v.n - f.v.n, k = [e.champ, f.champ, i, j, volta, o.it.id, o.it.l, o.it.r].join(); if (g >= 2 && !nao.has(k) && (!m || g > m.g)) m = { g, e, f, i, j, x, y, o, ve, k }; }
       } }
       if (!m) break; const { e, f, i, j, x, y, o } = m, antes = [e.usa, f.usa]; e.usa = com(e, i, y); f.usa = com(f, j, o.it);
