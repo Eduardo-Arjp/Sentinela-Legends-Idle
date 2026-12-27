@@ -30,6 +30,8 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Lendário caiu:** uma festa na tela mostra o item, quem achou e o que fazer com ele. Com o jogo escondido, avisa no Windows.
 - **Drops:** histórico do que caiu, quando, onde e qual campeão mais acha.
 - **Lojista:** marca o que dá para vender sem medo e o que vale ver o preço antes. Quem vende é você.
+- **Tierlists:** os melhores campeões para farmar, do nível 1 ao 45 e do 45 ao máximo.
+- **Hunts:** a melhor zona para cada campeão do time, para XP, ouro ou os lendários que faltam na build. Usa as estimativas do próprio jogo, lidas do mapa quando você o abre.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
 - **XP por hora:** o ritmo do campeão em foco e o tempo para o próximo nível, sempre na tela.
 - **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê.
@@ -39,7 +41,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto falta para o próximo nível, custo do refino e um guia por fase.
 - **Avisos:** campeão parado, poção acabando, mochila cheia e pontos livres.
 
-**Mercado: desativado por enquanto**, até os admins do jogo dizerem se uma extensão pode acompanhar os anúncios.
+**Mercado:** a Sentinela não lê os anúncios. Os Termos de Uso do jogo (item 4.5) proíbem extensão que vigie o mercado.
 
 ## O que ela faz e não faz
 

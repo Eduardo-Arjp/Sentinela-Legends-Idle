@@ -20,6 +20,9 @@ O QUE TEM
 - Lojista, aba Vender: $ marca o que dá para vender sem medo, e ? o que vale ver o
   preço antes. Lendário, trancado, refinado e letra A ou mais nunca são marcados.
 - Agora: o time inteiro, próximo talento, avisos, tarefas do dia e relógio.
+- Tierlists: os melhores campeões para farmar, do nível 1 ao 45 e do 45 ao máximo.
+- Hunts: a melhor zona para cada campeão do time, para XP, ouro ou os lendários que
+  faltam na build. Usa as estimativas do mapa do jogo, com os itens e a árvore dele.
 - Build: 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500, com itens,
   façanhas e combos. Na árvore do jogo (K), os números 1, 2 e 3 mostram onde pôr.
 - XP por hora do campeão em foco, sempre na tela. Arraste para mover.
@@ -38,8 +41,8 @@ O QUE TEM
 - Jornada: quanto falta para cada nível, o que fazer em cada fase e as zonas.
 - Forja: custo médio do refino e comparação entre itens.
 - Dicas: guia rápido, relatório de bug pronto para o Discord e anotações.
-- Mercado: desativado por enquanto, até os admins do jogo dizerem se uma extensão
-  pode acompanhar os anúncios.
+- Mercado: a Sentinela não lê os anúncios. Os Termos de Uso do jogo (item 4.5)
+  proíbem extensão que vigie o mercado.
 
 BOM SABER
 - Ela só mexe no jogo quando você aperta Equipar, Ler o time ou Desfazer. Não compra,

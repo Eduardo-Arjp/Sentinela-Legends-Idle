@@ -97,6 +97,29 @@ var SENT = (function () {
     return achou >= 40 ? b : null;
   }
 
+  // ---------- hunts ----------
+  // Tudo sai das estimativas que o mapa do jogo faz para o campeão em foco, com os itens e a árvore dele.
+  function minutos(t) { // "1 a cada 2 h 30 min" -> 150; "1 a cada 90 abates" -> null
+    let s = 0, tem = false; const u = { s: 1 / 60, seg: 1 / 60, min: 1, h: 60, hora: 60, dia: 1440, semana: 10080, mes: 43200, ano: 525600 };
+    for (const m of simples(String(t).replace(/^.*?1 a cada /, '').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')).matchAll(/(\d+(?:\.\d+)?) ?(semana|hora|seg|mes|ano|dia|min|h|s)(?:es|s)?\b/g)) { s += +m[1] * u[m[2]]; tem = true; }
+    return tem ? s : null;
+  }
+  function lerPino(rotulo) {
+    const t = String(rotulo || ''), z = ZONAS.filter(z => simples(t).startsWith(simples(z.n) + ' ')).sort((a, b) => b.n.length - a.n.length)[0]; if (!z) return null;
+    const v = r => { const m = r.exec(t); return m ? numero(m[1]) : null; }, a = /abre no nível (\d+)/.exec(t);
+    return { z: z.n, abre: a ? +a[1] : 0, xp: v(/([\d.,]+(?: (?:mil|mi|bi))?) XP\/h/), ouro: v(/([\d.,]+(?: (?:mil|mi|bi))?) ouro\/h/), morre: /costuma morrer|mortal/i.test(t) };
+  }
+  /* zonas: {nome: {xp, ouro, morre, l: {item: minutos}}}. falta: itens da build que ele não tem.
+     Item que só vem na letra D vale menos: 73% dos atributos, contra 87% na média das letras C, B e A. */
+  function hunts(zonas, falta, soD) {
+    const l = Object.entries(zonas || {}).filter(([, z]) => z.xp > 0).map(([n, z]) => {
+      let taxa = 0, nota = 0; const itens = []; for (const i of falta) { const m = z.l && z.l[i]; if (m > 0) { taxa += 1 / m; nota += (soD(i, n) ? .73 : .87) / m; itens.push([i, m]); } }
+      return { n, xp: z.xp, ouro: z.ouro || 0, ab: z.ab || 0, morre: !!z.morre, lido: !!z.l, nota, cada: taxa ? 1 / taxa : null, itens: itens.sort((a, b) => a[1] - b[1]) };
+    });
+    const vivo = l.filter(z => !z.morre), top = k => vivo.filter(z => z[k] > 0).sort((a, b) => b[k] - a[k] || b.xp - a.xp)[0] || null;
+    return { l, xp: top('xp'), ouro: top('ouro'), itens: top('nota') };
+  }
+
   // ---------- time e zonas ----------
   function lerCartao(rotulo, champs) {
     const m = /^(.+?), nível (\d+)(?:, (.*))?$/.exec(String(rotulo || '').trim()); if (!m) return null;
@@ -168,6 +191,6 @@ var SENT = (function () {
     const r = /, \+(\d+)/.exec(m[3]), n = /Precisa do nível (\d+)/.exec(m[3]);
     return { id, l: m[2], r: r ? Math.min(10, +r[1]) : 0, min: n ? +n[1] : 0, ...(/, trancado/.test(m[3]) ? { t: 1 } : {}) };
   }
-  return { lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  return { lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;
