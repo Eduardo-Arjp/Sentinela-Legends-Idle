@@ -6,7 +6,7 @@
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, attrTela: false, contar: true, atributos: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, conta: null };
-  const VERSAO = '2.7.4';
+  const VERSAO = '2.7.5';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -433,7 +433,15 @@
   const pausa = ms => new Promise(r => setTimeout(r, ms));
   const espera1 = async (f, ms) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) return null; await pausa(80); } };
   const tituloMoch = () => { const d = janelaMochila(), b = d && d.querySelector('.it-who-mid b'); return b ? b.textContent : ''; };
-  async function abrirMochila() { if (janelaMochila()) { lerMochila(); return true; } const b = [...document.querySelectorAll('button[aria-label^="Mochila"]')].find(x => !x.closest('[role=dialog]') && x.getClientRects().length); if (!b) return false; b.click(); await espera1(() => tituloMoch(), 4000); lerMochila(); return !!moch; }
+  async function abrirMochila() { if (janelaMochila()) { await tirarFiltro(); lerMochila(); return true; } const b = [...document.querySelectorAll('button[aria-label^="Mochila"]')].find(x => !x.closest('[role=dialog]') && x.getClientRects().length); if (!b) return false; b.click(); await espera1(() => tituloMoch(), 4000); await tirarFiltro(); lerMochila(); return !!moch; }
+  // Com filtro ou busca, parte da mochila some da tela. Volta para "Todos" antes de mexer.
+  async function tirarFiltro() {
+    const d = janelaMochila(); if (!d) return; const g = d.querySelector('.it-groups'), fora = q => [...d.querySelectorAll(q)].filter(b => b.getClientRects().length && !(g && g.contains(b))); let fez = false;
+    const todos = fora('button[role="radio"]').find(b => b.textContent.trim() === 'Todos'); if (todos && todos.getAttribute('aria-checked') === 'false') { todos.click(); fez = true; await pausa(120); }
+    for (const l of S.LETRAS) { const b = fora('button[aria-pressed="true"]').find(b => !b.classList.contains('it-slot') && b.textContent.trim() === l); if (b) { b.click(); fez = true; await pausa(120); } }
+    const busca = fora('input').find(e => /search|text/.test(e.type) && e.value); if (busca) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(busca, ''); busca.dispatchEvent(new Event('input', { bubbles: true })); fez = true; }
+    if (fez) await espera1(() => { lerMochila(); return moch && moch.inteira; }, 2500);
+  }
   async function irPara(id) {
     for (let i = 0; i < 9; i++) { lerMochila(); if (!moch) return false; if (moch.id === id) { if (!await espera1(() => Date.now() - titEm >= ASSENTA, 2000)) return false; await pausa(60); lerMochila(); return !!moch && moch.id === id; } const s = moch.d.querySelectorAll('.it-who-arrow'), t = tituloMoch(); if (s.length < 2) return false; s[1].click(); if (!await espera1(() => tituloMoch() !== t, 2000)) return false; await pausa(120); }
     return false;
@@ -536,11 +544,12 @@
     if (await abrirMochila()) { ultimo = moch.id; for (const id of ids) { if (obra.parar) break; obra.n++; if (await irPara(id)) leu++; } if (!obra.parar) try { await lerArvores(ids); } catch (e) { console.error('[Sentinela] árvores', e); } if (equipa && !obra.parar) await verNiveis(); else if (ultimo) await irPara(ultimo); }
     parou = obra.parar; obra = null; camadaTxt = ''; if (parou) return; if (leu < ids.length) { toast('Não li todos', 'Passe pelos campeões com as setas ‹ › da mochila.'); return; } if (equipa) { lerMochila(); equiparJa(); }
   }
+  let confEm = 0; // o segundo clique em Equipar time confirma; os 400 ms evitam o clique duplo sem querer
   function confirmar(alvo) {
     const p = planoTime(); if (!p) return; fecharDica(); dicaPresa = '*';
     const c = h('div', { cl: 'dica larga', role: 'dialog', 'aria-label': 'Trocas do time' }, h('div', { cl: 'lin' }, h('div', { cl: 'tit cresce' }, `Equipar o time para ${OBJ[modo()].q}`), h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: () => { dicaPresa = false; fecharDica(); } }, '×')),
       p.quem.filter(q => q.trocas.length).map(q => h('div', { cl: 'bloco' }, h('div', { cl: 'lin' }, retrato(q.champ), h('b', { cl: 'cresce' }, C[q.champ].n, G.modoDe[q.champ] ? h('span', { cl: 'peq fraco' }, ` · ${OBJ[q.modo].n}`) : null), h('span', { cl: 'peq num' }, ganhos(real(q), q.modo))), q.trocas.map((x, i) => linhaTroca(x, i + 1)))),
-      h('p', { cl: 'peq fraco' }, 'Seus conjuntos salvos no banco não mudam, mas um item deles pode mudar de campeão. Dá para desfazer.'), h('div', { cl: 'lin', st: { marginTop: '8px' } }, bt(`Fazer ${plural(p.passos.length, 'troca', 'trocas')}`, () => equipar(), { cl: 'bt cheio' }), bt('Agora não', () => { dicaPresa = false; fecharDica(); })));
+      h('p', { cl: 'peq fraco' }, 'Seus conjuntos salvos no banco não mudam, mas um item deles pode mudar de campeão. Dá para desfazer.'), h('div', { cl: 'lin pe' }, bt(`Fazer ${plural(p.passos.length, 'troca', 'trocas')}`, () => equipar(), { cl: 'bt cheio' }), bt('Agora não', () => { dicaPresa = false; fecharDica(); })));
     por(c, alvo);
   }
 
@@ -608,7 +617,7 @@
     else dentro = [time.map(c => { const q = planoDe(c.id), n = q ? q.trocas.length : 0; return h('button', { type: 'button', cl: 'quem', 'data-c': c.id, 'aria-label': `${C[c.id].n}: ${!q ? 'ainda não li os itens' : n ? plural(n, 'troca', 'trocas') : 'já está com o melhor'}`, ...ouvinte(c.id) }, retrato(c.id), !q ? h('span', { cl: 'conta fraco' }, '?') : n ? h('span', { cl: 'conta' }, n) : h('span', { cl: 'conta ok' }, '✓')); }),
       tres ? h('div', { cl: 'seg', role: 'group', 'aria-label': 'Objetivo do time' }, M.MODOS.map(k => h('button', { type: 'button', cl: 'bt', title: OBJ[k].d, 'aria-pressed': String(modo() === k), onclick: () => { mudarModo(k); marcarMochila(); } }, OBJ[k].n)))
         : h('button', { type: 'button', cl: 'bt modo', title: 'Trocar o objetivo: farmar, dano ou Poder', onclick: () => { mudarModo(M.MODOS[(M.MODOS.indexOf(modo()) + 1) % 3]); marcarMochila(); } }, OBJ[modo()].n),
-      p && p.faltam.length ? [bt('Ler e equipar', () => lerTodos(true), { cl: 'bt cheio', title: 'Vê os itens e a árvore de cada campeão e já faz as trocas. Dá para desfazer.' }), bt('Ler o time', () => lerTodos(), { title: 'Só vê os itens e a árvore. Não troca nada.' })] : p && p.passos.length ? bt(`Equipar time · ${p.passos.length}`, e => confirmar(e.currentTarget), { cl: 'bt cheio' }) : h('span', { cl: 'verde tit' }, 'Time pronto'), desfazer ? bt('Desfazer', voltar) : null];
+      p && p.faltam.length ? [bt('Ler e equipar', () => lerTodos(true), { cl: 'bt cheio', title: 'Vê os itens e a árvore de cada campeão e já faz as trocas. Dá para desfazer.' }), bt('Ler o time', () => lerTodos(), { title: 'Só vê os itens e a árvore. Não troca nada.' })] : p && p.passos.length ? bt(`Equipar time · ${p.passos.length}`, e => { if (dicaPresa === '*' && dica) { if (Date.now() - confEm > 400) equipar(); } else { confEm = Date.now(); confirmar(e.currentTarget); } }, { cl: 'bt cheio' }) : h('span', { cl: 'verde tit' }, 'Time pronto'), desfazer ? bt('Desfazer', voltar) : null];
     const t = h('div', { cl: 'tira' + (cabe ? '' : ' baixo'), role: 'group', 'aria-label': 'Melhores itens da mochila para o time' }, dentro);
     if (cabe) { t.style.left = fimT + 16 + 'px'; t.style.top = (tr ? tr.top + tr.height / 2 - 21 : dr.top + 12) + 'px'; }
     camada.append(t); if (dicaPresa === '*') dicaPresa = false; else if (dicaPresa) { const a = t.querySelector(`[data-c="${dicaPresa}"]`); if (a) abrirDica(dicaPresa, a); else dicaPresa = false; }

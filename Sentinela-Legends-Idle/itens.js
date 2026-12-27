@@ -362,9 +362,11 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   const doCaminho = (ch, p) => { const d = ch.p[p].dep || ''; return /Vida/.test(d) ? 'HP' : /Armadura/.test(d) ? 'AR' : ''; };
   const perde = (I, ch, p, nivel, sai, entra) => { const k = doCaminho(ch, p), soma = l => l.reduce((n, x) => n + (x && I[x.id] ? atributos(I, x, nivel)[k] || 0 : 0), 0); return k && soma(entra) > soma(sai) ? 15 : 2; };
   const emPct = g => (Math.exp(g / 100) - 1) * 100, queda = d => (1 - Math.exp(-d / 100)) * 100; // diferença em log vira % de ganho ou de perda
+  // Ser da build não basta: o conjunto novo tem de ganhar do que ele usava em pelo menos um dos três objetivos.
+  const piorTudo = (v, v0) => !!v0 && MODOS.every(k => v[k] < v0[k] - .01);
   function trocaPara(I, e, it, modo, zero) {
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
-    for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
+    for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null; if (piorTudo(v, e.ini)) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
       const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if (!m || g > m.g) m = { it, i, g }; }
     return m;
   }
@@ -385,9 +387,9 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   // só quando o total do time sobe e ninguém termina pior do que começou.
   function melhorarDivisao(I, time, saco, folga) {
     const l = time.filter(e => !(e.modo === 'poder' && e.dif)); if (l.length < 2) return;
-    const val = (e, u) => { const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); return { n: v[e.modo] + v.rumo, p: v.poder, r: v[e.modo], u }; }, com = (e, i, it) => { const u = e.usa.slice(); u[i] = it; return u; };
+    const val = (e, u) => { const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); return { n: v[e.modo] + v.rumo, p: v.poder, r: v[e.modo], u, t: v }; }, com = (e, i, it) => { const u = e.usa.slice(); u[i] = it; return u; };
     const cabe = (e, i, it) => it && bota(I, it.id) === (i === 6) && serve(I, it, e.nivel) && !e.usa.some((x, j) => x && j !== i && x.id === it.id), nao = new Set();
-    for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(I, e.ch, e.p, e.nivel, e.v0.u, v.u) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
+    for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => !piorTudo(v.t, e.ini) && v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(I, e.ch, e.p, e.nivel, e.v0.u, v.u) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
     for (let volta = 0; volta < 8; volta++) {
       const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
       let m = null;
@@ -407,7 +409,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   }
   // Cada campeão pode ter o próprio objetivo (g.modo); sem ele, vale o do time.
   function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true) {
-    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, modo: g.modo || modo, usa, era: usa.slice() }; });
+    const saco = bolsa.map(x => ({ ...x })), time = grupo.map(g => { const usa = espacos(I, g.usa.map(x => ({ ...x }))); return { ...g, modo: g.modo || modo, usa, era: usa.slice(), ini: usa.some(Boolean) ? avaliar(I, g.champ, g.ch, g.p, g.nivel, usa.filter(Boolean)) : null }; });
     const melhor = e => {
       const zero = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), vistos = new Set(); let m = null;
       for (const it of saco) { const k = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(k) || !serve(I, it, e.nivel)) continue; vistos.add(k); const x = trocaPara(I, e, it, e.modo, zero); if (x && emPct(x.g) >= minimo && (!m || x.g > m.g)) m = x; }
