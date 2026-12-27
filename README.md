@@ -32,6 +32,10 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Lojista:** marca o que dá para vender sem medo e o que vale ver o preço antes. Quem vende é você.
 - **Tierlists:** os melhores campeões para farmar, do nível 1 ao 45 e do 45 ao máximo.
 - **Hunts:** a melhor zona para cada campeão do time, para XP, ouro ou os lendários que faltam na build. Usa as estimativas do próprio jogo, lidas do mapa quando você o abre.
+- **Vou dormir:** confere poções, mochila, zona e itens antes de você sair, e diz em que nível o time deve acordar. Na volta, conta o que aconteceu.
+- **Redistribuir:** veja outro caminho com os itens que você já tem, a ordem dos pontos e o preço, antes de gastar ouro.
+- **Golpes para matar:** escreva o número do seu golpe e veja em que zona ele mata de uma vez.
+- **Busca:** campeão, item, aba ou dica, no alto do painel.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
 - **XP por hora:** o ritmo do campeão em foco e o tempo para o próximo nível, sempre na tela.
 - **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê.

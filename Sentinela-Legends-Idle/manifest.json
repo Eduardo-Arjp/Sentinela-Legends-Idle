@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Sentinela · Legends Idle",
   "short_name": "Sentinela",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "Festeja seus lendários, mostra o melhor item para cada campeão, arruma a tela e o chat e guia as árvores.",
   "minimum_chrome_version": "111",
   "permissions": ["notifications", "storage"],
