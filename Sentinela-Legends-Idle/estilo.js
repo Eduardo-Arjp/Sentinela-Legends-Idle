@@ -111,6 +111,7 @@ div.cfg{display:flex;align-items:center;justify-content:space-between;gap:14px;p
 .campo{display:grid;gap:6px;padding:9px 0;border-top:1px solid var(--linha)}
 .cam.dois{grid-template-columns:1fr 1fr}
 details summary{cursor:pointer;padding:9px 0;color:var(--fraco)}
+.dica.curta{width:min(300px,calc(100vw - 16px))}.dica.curta .porque{display:none}
 .dica.larga{width:min(520px,calc(100vw - 16px))}.dica.larga .x{margin:-6px -6px -6px 0}
 .bloco{padding:8px 0;border-top:1px solid var(--linha);margin-top:8px}
 .troca{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.troca+.troca{border-top:1px solid var(--linha)}

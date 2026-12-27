@@ -213,6 +213,17 @@ var SENT = (function () {
     const r = /, \+(\d+)/.exec(m[3]), n = /Precisa do nível (\d+)/.exec(m[3]);
     return { id, l: m[2], r: r ? Math.min(10, +r[1]) : 0, min: n ? +n[1] : 0, ...(/, trancado/.test(m[3]) ? { t: 1 } : {}) };
   }
-  return { restantes, lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  // Onde abrir uma janelinha de w × h: o canto que cobre menos. evita = [[caixa, peso]]; peso 5 ou mais não pode ser coberto.
+  function lugarDica(w, h, W, H, item, tip, evita = []) {
+    const l = [[item, 30], [tip, 12], ...evita].filter(x => x[0]), v = 8, ref = tip ? [tip, item] : [item], prende = (n, m) => Math.max(4, Math.min(n, m)), xs = [4, W - w - 4], ys = [4, H - h - 4];
+    for (const [r, p] of l) if (p >= 5) { xs.push(r.x, r.x + r.w - w, r.x + r.w + v, r.x - w - v); ys.push(r.y, r.y + r.h - h, r.y + r.h + v, r.y - h - v); }
+    const cobre = (x, y, r) => Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x)) * Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y)); let m = null;
+    for (const a of xs) for (const b of ys) {
+      const x = prende(a, W - w - 4), y = prende(b, H - h - 4); let n = 0, tapa = 0; for (const [r, p] of l) { const c = cobre(x, y, r); n += c * p; if (p >= 5) tapa += c; }
+      for (const r of ref) n += 12 * Math.hypot(Math.max(0, r.x - x - w, x - r.x - r.w), Math.max(0, r.y - y - h, y - r.y - r.h)); if (!m || n < m.n - .01) m = { x, y, n, tapa };
+    }
+    return m;
+  }
+  return { lugarDica, restantes, lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;

@@ -6,7 +6,7 @@
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, atributos: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 } };
-  const VERSAO = '2.7.0';
+  const VERSAO = '2.7.1';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -253,7 +253,7 @@
     const p = G.poder[id]; if (!p || !it || Math.abs(p.n - nivelDe(id)) > 3) return null; const d = p.d[chaveIt(it)]; if (d && d[1] === (sai ? sai.id : '') && (sai || p.j === jeito(id))) return d[0];
     const a = p.v[chaveIt(it)], b = sai ? p.v[chaveIt(sai)] : 0; return a === undefined || b === undefined ? null : a - b;
   }
-  const valeDe = id => { const p = G.poder[id]; return !p || Math.abs(p.n - nivelDe(id)) > 3 ? {} : { tot: p.tot || 1500, dif: (it, sai) => { const v = poderReal(id, it, sai); return v === null && p.nao && p.nao[chaveIt(it)] ? -1 : v; } }; };
+  const valeDe = id => { const p = G.poder[id]; return !p || Math.abs(p.n - nivelDe(id)) > 3 ? {} : { tot: p.tot || 1500, /* já vi baixar o Poder: só volta se o jogo mostrar ganho nesta mesma troca */ dif: (it, sai) => { const k = chaveIt(it), d = p.d[k], v = poderReal(id, it, sai); return p.nao && p.nao[k] && !(v > 0 && d && d[0] === v && d[1] === (sai ? sai.id : '')) ? -1 : v; } }; };
   // A diferença lida vale enquanto a peça que sai for a mesma; para espaço vago, só com o mesmo corpo.
   const difs = (id, a) => Object.fromEntries(Object.entries((a && a.d) || {}).filter(([, [, s]]) => s ? G.veste[id].it.some(x => x.id === s) : a.j === jeito(id)));
   const comSinal = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -492,14 +492,16 @@
   function dicaDoItem(it, alvo) {
     fecharDica(); const ids = quemQuer(it), n = copiasDe(it), d = donosDe(it); if (!ids.length) return;
     por(h('div', { cl: 'dica', role: 'tooltip' }, h('div', { cl: 'lin' }, fotoItem(it.id), h('div', { cl: 'tit cresce q-' + I[it.id].c }, nomeIt(it))), h('p', { cl: 'peq fraco' }, 'Serve para:'),
-      ids.map(id => { const x = trocaCom(planoDe(id), it); return h('div', { cl: 'mi' }, retrato(id), h('div', { cl: 'cresce' }, h('div', {}, h('b', {}, C[id].n), ids.length > n && d.includes(id) ? h('span', { cl: 'peq verde' }, ' · rende mais aqui') : null), h('div', { cl: 'peq num' }, ganhos(x, modoDe(id))), h('div', { cl: 'peq' }, x.por), h('div', { cl: 'peq fraco' }, x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'))); }),
+      ids.map(id => { const x = trocaCom(planoDe(id), it); return h('div', { cl: 'mi' }, retrato(id), h('div', { cl: 'cresce' }, h('div', {}, h('b', {}, C[id].n), ids.length > n && d.includes(id) ? h('span', { cl: 'peq verde' }, ' · rende mais aqui') : null), h('div', { cl: 'peq num' }, ganhos(x, modoDe(id))), h('div', { cl: 'peq porque' }, x.por), h('div', { cl: 'peq fraco' }, x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'))); }),
       ids.length > n ? h('p', { cl: 'peq ouro' }, `Você só tem ${n}. Escolha com quem fica.`) : null), alvo);
   }
-  // Ao lado do item, sem cobrir a janelinha que o próprio jogo abre.
+  // Perto do item, no canto livre: sem cobrir a dica do jogo, o próprio item nem os Atributos. Se não couber, fica só o essencial.
   function ladoDoJogo(b) {
-    if (!dica || dicaDe !== b) return; const j = [...document.querySelectorAll('.it-tip')].find(e => e.getClientRects().length); if (!j) return;
-    const s = b.getBoundingClientRect(), g = j.getBoundingClientRect(), q = dica.getBoundingClientRect(), x = [Math.min(g.left, s.left) - q.width - 8, Math.max(g.right, s.right) + 8].find(x => x >= 4 && x + q.width <= innerWidth - 4);
-    if (x !== undefined) { dica.style.left = x + 'px'; dica.style.top = prende(s.top, innerHeight - q.height - 4) + 'px'; }
+    if (!dica || dicaDe !== b || !b.isConnected) return; const cx = e => { const r = e && e.getBoundingClientRect(); return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
+    const j = [...document.querySelectorAll('.it-tip')].find(e => e.getClientRects().length), item = cx(b), tip = cx(j), eq = moch && moch.d.querySelector('.it-eq'), det = moch && moch.d.querySelector('.it-det');
+    const tenta = () => { const q = dica.getBoundingClientRect(); return S.lugarDica(q.width, q.height, innerWidth, innerHeight, item, tip, [[cx(atrCamada.firstElementChild), 8], [cx(eq), 1], [cx(det), 1], ...(moch ? moch.slots.map(x => [cx(x.b), 2]) : [])]); };
+    dica.classList.remove('curta'); let l = tenta(); if (l.tapa) { dica.classList.add('curta'); l = tenta(); }
+    dica.style.left = Math.round(l.x) + 'px'; dica.style.top = Math.round(l.y) + 'px';
   }
   const mostrarCamada = sim => { arrastando = !sim; camada.style.visibility = sim ? '' : 'hidden'; host.toggleAttribute('solta', !sim); };
   // Os retratos não recebem o mouse: quem pega e arrasta é sempre o item do jogo. Aqui só olho por onde o mouse passa.
@@ -702,7 +704,7 @@
       h('div', { cl: 'conselho v-' + v.t }, v.champ ? retrato(v.champ) : null, h('div', { cl: 'cresce' }, h('b', {}, v.tit), h('div', { cl: 'peq' }, v.txt))),
       h('div', { cl: 'lin quebra' }, v.t === 'ponha' && !d.teste ? bt(`Equipar em ${C[v.champ].n}`, async () => { fecharFesta(); if (v.m !== modoDe(v.champ)) { G.modoDe = { ...G.modoDe, [v.champ]: v.m }; salvar('modoDe'); } if (await abrirMochila()) { await pausa(500); lerMochila(); equipar(v.champ); } else toast('Não achei a mochila', 'Abra com a tecla I e tente de novo.'); }, { cl: 'bt cheio' }) : null, ver)));
     festaEl.setAttribute('role', 'status'); raiz.append(festaEl); ladoToasts(); if (G.cfg.festaSom && !varios) tocar(x.c === 'l');
-    const ms = varios ? 15000 : pequena ? 8000 : 11000, armar = () => { clearTimeout(festaFim); festaFim = setTimeout(fecharFesta, ms); }; armar(); festaEl.addEventListener('pointerenter', () => clearTimeout(festaFim)); festaEl.addEventListener('pointerleave', armar);
+    const ms = varios ? 15000 : pequena ? 8000 : 11000, armar = () => { clearTimeout(festaFim); festaFim = setTimeout(fecharFesta, ms); }; armar(); festaEl.addEventListener('pointermove', armar); // mexer o mouse em cima dá mais tempo; mouse parado não segura o aviso
   }
   document.addEventListener('visibilitychange', () => setTimeout(proximaFesta, 600));
   function tocar(lendario) {
