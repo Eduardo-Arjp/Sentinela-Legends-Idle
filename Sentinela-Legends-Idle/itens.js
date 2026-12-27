@@ -253,17 +253,17 @@ const SENT_ITENS = (() => {
     const calc = modo => {
       const farm = modo === 'farm', alvo = tropa ? 1600 : farm ? 4500 : 8000, // vida dos monstros: 2 mil nos pequenos, 7 a 13 mil nos grandes
         pv = (q, id, e) => TETO[id] ? Math.min(q * alvo, TETO[id] / e) : q * alvo, AD = adB + s.AD + (farm ? 0 : sc.AD), bAD = AD - adB, al = t => farm ? Math.min(3.2, t) : 1 + (Math.min(t, 3.5) - 1) * .55, ah = 1 + s.AH / 100;
-      let hab = 0, bas = 0, ite = 0, usos = 0, fis = 0, mag = 0; const soma = (v, m) => { if (m) mag += v; else fis += v; };
+      let hab = 0, bas = 0, ite = 0, usos = 0, fis = 0, mag = 0; let magHab = 0; const soma = (v, m) => { if (m) mag += v; else fis += v; }, somaH = (v, m) => { hab += v; if (m) magHab += v; soma(v, m); };
       let kap = 0, kad = 0; for (const k of K[champ]) { kap += k[1] / Math.max(1, k[6]); kad += (k[2] + k[3]) / Math.max(1, k[6]); }
       for (const [fl, ap, ad, ba, hp, t, cd] of K[champ]) {
         const taxa = cd === -1 ? as : cd === 0 ? as * .55 : cd <= 1 ? 1 : ah / cd; let aap = ap, aad = ad + ba * 0, aba = ba;
         if (farm && T.ap && kap < kad) { aap += .7 * (ad + ba); aad *= .3; aba *= .3; } if (farm && T.ad && kad < kap) { aba += .5 * ap; aap *= .6; }
         const v = fl / 1.84 * aprox + aap * s.AP + aad * AD + aba * bAD + (hp + (T.vida ? .03 : 0)) * s.HP, cr = (champ === 'yasuo' || champ === 'yone') && cd === 0 || cd === -1 ? mc : 1;
-        const d = v * cr * taxa * al(t) * (cd === -1 ? c[1] : c[0]) * .8; hab += d; soma(d, ap > ad + ba); if (cd > 0) usos += ah / cd;
+        const d = v * cr * taxa * al(t) * (cd === -1 ? c[1] : c[0]) * .8; somaH(d, ap > ad + ba); if (cd > 0) usos += ah / cd;
       }
       const ct = CONTATO[champ]; const bv = as * (AD * mc + (ct ? ct[0] / 1.84 * aprox + ct[1] * s.AP : 0)) * c[1] * (champ === 'zeri' ? .35 : 1); bas += bv; soma(bv, false);
-      if (junta) { const d = junta * (.27 * al(3) * ah / 12 + .006 * as) * c[0] * .4 + (itens.some(x => x.id === 'titanic-hydra') ? junta * .02 * as * c[2] : 0); hab += d; soma(d, true); }
-      if (vira) { const d = vira * (.045 * al(3) * c[0] * .4 + .02 * Math.min(1, n / 100) * al(4)); hab += d; soma(d, true); } // talentos que transformam vida em dano
+      if (junta) { const d = junta * (.27 * al(3) * ah / 12 + .006 * as) * c[0] * .4 + (itens.some(x => x.id === 'titanic-hydra') ? junta * .02 * as * c[2] : 0); somaH(d, true); }
+      if (vira) { const d = vira * (.045 * al(3) * c[0] * .4 + .02 * Math.min(1, n / 100) * al(4)); somaH(d, true); } // talentos que transformam vida em dano
       if (T.contato) { const d = as * (18 + .1 * s.AP + .08 * bAD) * c[2]; bas += d; soma(d, true); }
       let am = 1, amh = 1, ammm = 1, lam = 0, vidaEf = 0, ms = 0;
       for (const [f, e, id] of fx) {
@@ -275,7 +275,8 @@ const SENT_ITENS = (() => {
         if (f.m) am *= 1 + f.m; if (f.mc) am *= 1 + f.mc * (farm ? .12 : .6); if (f.mh) amh += f.mh; if (f.mm) ammm += f.mm; if (f.d) vidaEf += f.d; if (f.ms) ms += f.ms;
       }
       if (lam) { const v = lam * Math.min(usos * .8, .6, as) * c[2]; ite += v; soma(v, false); }
-      const tot = fis + mag || 1, fm = mag / tot, D0 = hab * amh + bas + ite;
+      // o bônus de dano de habilidade só aumenta a parte das habilidades, no tipo de dano delas
+      const tot = fis + mag || 1, D0 = hab * amh + bas + ite, fm = (mag + magHab * (amh - 1)) / (D0 || 1);
       // Armadura e resistência dos monstros na wiki: 20 nos comuns, 42 nos grandes e chefes, perto de 0 nas rotas do começo.
       // A penetração nunca passa de zero; cada ponto fixo que sobra dá só 0,15% de dano.
       const pas = r => 100 / (100 + Math.max(0, r)), rota = tropa, ar0 = rota ? (farm ? 3 : 10) : farm ? 28 : 42, rm0 = rota ? 0 : ar0, ar = ar0 * (1 - Math.min(.8, s.PA / 100)) - s.LET, rm = rm0 * (1 - Math.min(.8, s.PM / 100)) - s.PMf, sobra = x => 1 + .0015 * Math.max(0, -x);
@@ -354,11 +355,11 @@ const SENT_ITENS = (() => {
   // Ser da build conta, mas não vale perder mais que isto (em %) no objetivo escolhido. Em caminho de vida ou armadura a build manda:
   // o dano vem do conjunto inteiro, e item solto de dano parece melhor do que é.
   const perde = (ch, p) => /Vida|Armadura/.test(ch.p[p].dep || '') ? 15 : 2;
-  const emPct = g => (Math.exp(g / 100) - 1) * 100;
+  const emPct = g => (Math.exp(g / 100) - 1) * 100, queda = d => (1 - Math.exp(-d / 100)) * 100; // diferença em log vira % de ganho ou de perda
   function trocaPara(I, e, it, modo, zero) {
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && x.id === it.id), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
     for (const i of ops) { const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
-      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (emPct(zero.poder - v.poder) > PISO[modo] || e.usa[i] && v[modo] < zero[modo] - perde(e.ch, e.p))) continue; if (!m || g > m.g) m = { it, i, g }; }
+      const g = (real !== null ? 100 * Math.log(1 + real / e.tot) : v[modo] - zero[modo]) + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || e.usa[i] && v[modo] < zero[modo] - perde(e.ch, e.p))) continue; if (!m || g > m.g) m = { it, i, g }; }
     return m;
   }
   // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
@@ -380,7 +381,7 @@ const SENT_ITENS = (() => {
     const l = time.filter(e => !(e.modo === 'poder' && e.dif)); if (l.length < 2) return;
     const val = (e, u) => { const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); return { n: v[e.modo] + v.rumo, p: v.poder, r: v[e.modo] }; }, com = (e, i, it) => { const u = e.usa.slice(); u[i] = it; return u; };
     const cabe = (e, i, it) => it && bota(I, it.id) === (i === 6) && serve(I, it, e.nivel) && !e.usa.some((x, j) => x && j !== i && x.id === it.id), nao = new Set();
-    for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(e.ch, e.p) && emPct(e.v0.p - v.p) <= Math.max(PISO[e.modo], emPct(e.v0.p - e.v.p));
+    for (const e of l) { e.v0 = val(e, e.era); e.v = val(e, e.usa); } const bom = (e, v) => v.n >= Math.min(e.v0.n, e.v.n) - 1e-9 && v.r >= Math.min(e.v0.r, e.v.r) - perde(e.ch, e.p) && queda(e.v0.p - v.p) <= Math.max(PISO[e.modo], queda(e.v0.p - e.v.p));
     for (let volta = 0; volta < 8; volta++) {
       const memo = new Map(), resto = (f, j) => { const k = f.champ + j; if (!memo.has(k)) { let m = null; const vistos = new Set(); for (const it of saco) { const c = [it.id, it.l, it.r, it.f, it.min, it.ok].join(); if (vistos.has(c) || !cabe(f, j, it)) continue; vistos.add(c); const v = val(f, com(f, j, it)); if (bom(f, v) && (!m || v.n > m.v.n)) m = { it, v }; } memo.set(k, m); } return memo.get(k); };
       let m = null;

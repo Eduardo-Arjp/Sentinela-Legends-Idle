@@ -36,6 +36,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Redistribuir:** veja outro caminho com os itens que você já tem, a ordem dos pontos e o preço, antes de gastar ouro.
 - **Golpes para matar:** escreva o número do seu golpe e veja em que zona ele mata de uma vez.
 - **Busca:** campeão, item, aba ou dica, no alto do painel.
+- **Comparar caçadas:** fixe uma caçada, troque um item e veja se os abates, o XP e as mortes melhoraram.
 - **Build:** 19 campeões, 3 caminhos cada, na ordem do nível 1 ao 500. Na árvore do jogo, os números 1, 2 e 3 mostram onde pôr os pontos.
 - **XP por hora:** o ritmo do campeão em foco e o tempo para o próximo nível, sempre na tela.
 - **Mochila:** cada item mostra todos os campeões que aproveitam, quanto ganham e por quê.

@@ -23,10 +23,17 @@ var SENT_GUIA = (() => {
   }
   // Aba Caçada do Hunt Analyzer.
   function lerSessao(t, numero) {
-    t = String(t || '').replace(/\s*\n\s*/g, '\n'); const m = /sessão (?:(\d+) ?h ?)?(?:(\d+) ?min)?/.exec(t), v = r => { const x = r.exec(t); return x ? numero(x[1]) : null; }, q = '([\\d.,]+(?: (?:mil|mi|bi))?)';
+    t = String(t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s*\n\s*/g, '\n'); const ab = /Monstros abatidos\n[\d.]+ · ([\d.]+)\/h/i.exec(t), m = /sessão\s+(?=\d+ ?(?:h|min))(?:(\d+) ?h ?)?(?:(\d+) ?min)?/i.exec(t), v = r => { const x = r.exec(t); return x ? numero(x[1]) : null; }, q = '([\\d.,]+(?: (?:mil|mi|bi))?)';
     const xp = v(new RegExp('XP por hora\\n' + q, 'i')), mo = /Mortes\n(\d+)/i.exec(t), sa = new RegExp('Saldo\\n[^\\n]*\\n([+−-])?' + q + ' por hora', 'i').exec(t);
     if (!m || xp === null || !mo) return null;
-    return { min: (+m[1] || 0) * 60 + (+m[2] || 0), xp, ouro: v(new RegExp('Ouro por hora\\n' + q, 'i')) || 0, saldo: sa ? numero(sa[2]) * (/[−-]/.test(sa[1] || '') ? -1 : 1) : null, mortes: +mo[1], dps: v(new RegExp('Dano · por segundo\\n[^\\n]*· ' + q, 'i')) || 0 };
+    return { min: (+m[1] || 0) * 60 + (+m[2] || 0), xp, ouro: v(new RegExp('Ouro por hora\\n' + q, 'i')) || 0, saldo: sa ? numero(sa[2]) * (/[−-]/.test(sa[1] || '') ? -1 : 1) : null, mortes: +mo[1], dps: v(new RegExp('Dano · por segundo\\n[^\\n]*· ' + q, 'i')) || 0, ...(ab ? { ab: numero(ab[1]) } : {}) };
+  }
+  // Compara a caçada fixada (a) com a de agora (b), no mesmo campeão e zona.
+  function comparar(a, b) {
+    if (b.em - (b.min + 1) * 60000 < a.em) return { espera: 'Troque o item, clique em Zerar no Hunt Analyzer (H) e volte com 10 minutos ou mais.' };
+    if (Math.abs(a.n - b.n) > 1) return { espera: `Ele estava no nível ${a.n} e agora está no ${b.n}. Fixe de novo para comparar.` };
+    const pct = (x, y) => x > 0 && y > 0 ? (y / x - 1) * 100 : null, it = (x, y) => { const s = y.slice(); return x.filter(k => { const i = s.indexOf(k); if (i < 0) return true; s.splice(i, 1); return false; }); };
+    return { xp: pct(a.xp, b.xp), ab: pct(a.ab, b.ab), mo: [a, b].map(s => s.mortes * 60 / s.min), sai: a.it && b.it ? it(a.it, b.it) : null, entra: a.it && b.it ? it(b.it, a.it) : null, curta: Math.min(a.min, b.min) < 30 };
   }
   // Três iguais, sem refino e destrancados. D e C nunca falham; B passa em 25%.
   function trios(itens) {
@@ -38,6 +45,6 @@ var SENT_GUIA = (() => {
     let m = null; for (const [n, ids, e] of champ.c) { let falta = 0, tem = 0; const quais = []; for (const i of ids) { const no = mapa[i]; if (!no) { falta = 1e9; break; } const de = arv[i] || 0; tem += de; if (de < no.t.l) { falta += custo(no, no.t.l) - custo(no, de); quais.push(`${no.t.n} ${de}→${no.t.l}`); } } if (tem && falta && falta <= 12 && (!m || falta < m.falta)) m = { n, e, falta, quais }; }
     return m;
   }
-  return { num, lerAtributos, lerMuda, lerPoder, lerSessao, trios, combo };
+  return { comparar, num, lerAtributos, lerMuda, lerPoder, lerSessao, trios, combo };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_GUIA;
