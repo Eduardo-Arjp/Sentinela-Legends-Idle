@@ -6,7 +6,7 @@
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, attrTela: false, contar: true, atributos: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, conta: null };
-  const VERSAO = '2.7.6';
+  const VERSAO = '2.7.7';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -274,7 +274,7 @@
   function lerSlot(b) { const f = b.querySelector('img[src*="/items/"]'); return S.lerItem(b.getAttribute('aria-label'), f && f.getAttribute('src'), I, PORNOME); }
   const cheio = b => /, qualidade /.test(b.getAttribute('aria-label') || ''); // tem item, mesmo que eu não o conheça
   // Ao passar de um campeão para outro, o nome muda antes dos itens. Só guarda a leitura depois que ela assenta.
-  let titVisto = '', titEm = 0, relerEm = 0; const ASSENTA = 500;
+  let titVisto = '', titEm = 0, relerEm = 0, poucoEm = 0, poucoId = ''; const ASSENTA = 500;
   function lerMochila() {
     const d = janelaMochila(); if (!d) { moch = null; titVisto = ''; return; }
     const tt = tituloMoch(); if (tt !== titVisto) { titVisto = tt; titEm = Date.now(); }
@@ -291,7 +291,7 @@
     // item pedindo um nível que ele já tem = etiquetas ainda do campeão anterior
     const passou = Date.now() - titEm, firme = passou >= ASSENTA && (passou > 3000 || !slots.some(x => x.it.min && x.it.min <= nq));
     if (!firme && !relerEm && !obra) relerEm = setTimeout(() => { relerEm = 0; if (!obra) lerMochila(); }, ASSENTA + 20);
-    if (firme && id && veste.length) { const v = { n: +quem[2].replace(/\./g, ''), it: veste.map(lerSlot).filter(Boolean).map(comFaixa) }; if (veste.some(b => cheio(b) && !lerSlot(b))) v.x = 1; const igual = id !== ultMoch && ultMoch && G.veste[ultMoch] && v.it.length > 2 && JSON.stringify(G.veste[ultMoch].it) === JSON.stringify(v.it); ultMoch = id; /* nome novo com o boneco antigo: espera a próxima leitura */ if (!igual && JSON.stringify(G.veste[id]) !== JSON.stringify(v)) { G.veste[id] = v; salvar('veste'); } }
+    if (firme && id && veste.length) { const v = { n: +quem[2].replace(/\./g, ''), it: veste.map(lerSlot).filter(Boolean).map(comFaixa) }; if (veste.some(b => cheio(b) && !lerSlot(b))) v.x = 1; const era = G.veste[id], sumiu = !v.it.length || era && era.it.length - v.it.length > 1; /* o jogo às vezes desenha o boneco vazio antes de carregar: só acredito se durar */ if (!sumiu || poucoId !== id) poucoEm = 0; poucoId = id; if (sumiu && !poucoEm) poucoEm = Date.now(); const cedo = sumiu && Date.now() - poucoEm < 3500; if (cedo && !relerEm && !obra) relerEm = setTimeout(() => { relerEm = 0; if (!obra) lerMochila(); }, 700); const igual = cedo || id !== ultMoch && ultMoch && G.veste[ultMoch] && v.it.length > 2 && JSON.stringify(G.veste[ultMoch].it) === JSON.stringify(v.it); ultMoch = id; /* nome novo com o boneco antigo: espera a próxima leitura */ if (!igual && JSON.stringify(G.veste[id]) !== JSON.stringify(v)) { G.veste[id] = v; salvar('veste'); } }
     // com um filtro do jogo ligado, só parte aparece: não troca a leitura completa por ela
     const lt = /Mochila · (\d+)\/(\d+)/.exec(d.innerText || ''), usados = lt ? +lt[1] : 0; if (lt && (!G.lota || G.lota.u !== usados || G.lota.t !== +lt[2])) { G.lota = { u: usados, t: +lt[2] }; salvar('lota'); }
     const inteira = slots.length >= usados;
@@ -448,7 +448,14 @@
   }
   async function arrastar(de, para) {
     const dt = new DataTransfer(), ev = (t, e) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
-    ev('dragstart', de); await pausa(60); ev('dragenter', para); ev('dragover', para); ev('drop', para); if (de.isConnected) ev('dragend', de);
+    // O jogo só marca "item na mão" no quadro seguinte. Soltar antes disso deixava a marca presa e atrapalhava quem arrasta depois.
+    ev('dragstart', de); await quadro(); await pausa(60); ev('dragenter', para); ev('dragover', para); ev('drop', para); if (de.isConnected) ev('dragend', de); maoPresa = true; await quadro(); largar();
+  }
+  let maoPresa = false; const quadro = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), pausa(400)]);
+  // Avisa ao jogo que o arrasto acabou. Só depois de um arrasto meu, nunca durante um da pessoa.
+  function largar() {
+    if (!maoPresa || apertou || arrastando) return; const d = janelaMochila(); if (!d) { maoPresa = false; return; } if (!d.querySelector('.it-slot.is-nofit,.it-slot.is-fit')) return;
+    const b = [...d.querySelectorAll('.it-groups .it-slot, .it-eq .it-slot')].find(cheio); if (b) b.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
   }
   const conta = (l, x) => l.filter(y => y && chaveIt(y) === chaveIt(x)).length;
   async function trocar(p, depois) {
@@ -587,14 +594,14 @@
   document.addEventListener('pointerdown', e => { if (!e.isTrusted || e.composedPath().includes(host)) return; apertou = true; if (e.target instanceof Element && e.target.closest('.it-slot')) host.toggleAttribute('solta', true); if (dicaDe) fecharDica(); }, { passive: true, capture: true });
   document.addEventListener('pointerup', e => { soltou(); if (e.pointerType === 'touch') olharMouse(e); }, { passive: true, capture: true });
   document.addEventListener('pointercancel', () => { apertou = false; if (!arrastando) host.removeAttribute('solta'); }, { passive: true, capture: true });
-  document.addEventListener('dragstart', e => { if (e.isTrusted) { if (dicaDe) fecharDica(); mostrarCamada(false); } }, { passive: true, capture: true });
+  document.addEventListener('dragstart', e => { if (e.isTrusted) { maoPresa = false; if (dicaDe) fecharDica(); mostrarCamada(false); } }, { passive: true, capture: true });
   for (const ev of ['dragend', 'drop']) document.addEventListener(ev, e => { if (e.isTrusted) soltou(); }, { passive: true, capture: true });
   const ouvinte = (id, abre = a => abrirDica(id, a)) => ({ onpointerenter: e => { if (e.pointerType !== 'touch' && !dicaPresa) abre(e.currentTarget); }, onpointerleave: e => { if (e.pointerType !== 'touch' && !dicaPresa) fecharDica(); }, onclick: e => { const a = dicaPresa === id; dicaPresa = a ? false : id; if (a) fecharDica(); else abre(e.currentTarget); } });
   // Outra janela do jogo por cima da mochila: aí não desenho nada.
   function mochilaCoberta() { const r = moch.d.getBoundingClientRect(), t = moch.d.querySelector('.qw-title'), q = t && t.getBoundingClientRect(); return [[r.left + 14, r.top + r.height / 2], q ? [q.left + 8, q.top + q.height / 2] : [r.left + 14, r.top + 40], [r.right - 14, r.top + r.height / 2]].some(([x, y]) => { const e = document.elementsFromPoint(x, y).find(e => e !== host); return e && !moch.d.contains(e) && !e.contains(moch.d); }); }
   function limparCamada() { if (camadaTxt) { camadaTxt = ''; camada.textContent = ''; dica = null; dicaPresa = false; } zonas = []; dicaDe = null; }
   function marcarMochila() {
-    ladoToasts();
+    ladoToasts(); if (!obra) largar();
     if (!moch || !moch.d.isConnected || !moch.d.getClientRects().length || !G.cfg.marcarMochila || aberto || edicao || !time.length || (!obra && mochilaCoberta())) { limparCamada(); return; }
     const dr = moch.d.getBoundingClientRect(), tit = moch.d.querySelector('.qw-title'), meta = moch.d.querySelector('.qw-window-meta'), tr = tit && tit.getBoundingClientRect(), fimT = tit && tit.lastElementChild ? tit.lastElementChild.getBoundingClientRect().right : dr.left + 190;
     const dir = meta ? meta.getBoundingClientRect().left : dr.right - 130, p = planoTime(), larg = time.length * 78 + 262 + (desfazer ? 96 : 0), cabe = dir - fimT > larg + 24, tres = cabe && dir - fimT > larg + 184, pinos = [], alvos = new Map();
@@ -759,7 +766,7 @@
     return { t: 'sobra', tit: 'Seu time não usa', txt: 'Veja o preço no Mercado antes de vender na loja.' };
   }
   const fila = []; let festaEl = null, festaFim = 0;
-  const ladoToasts = () => toasts.classList.toggle('lado', aberto || !!moch || !!festaEl || janelaAberta());
+  const ladoToasts = () => { toasts.classList.toggle('lado', aberto || !!moch || !!festaEl || janelaAberta()); if (festaEl && !festaEl.classList.contains('mini') && janelaAberta()) { festaEl.classList.add('mini'); const r = festaEl.querySelector('.raios'); if (r) r.remove(); } };
   function fecharFesta() { clearTimeout(festaFim); if (festaEl) festaEl.remove(); festaEl = null; ladoToasts(); setTimeout(() => proximaFesta(), 250); }
   const janelaAberta = () => [...document.querySelectorAll('[role=dialog]')].some(d => d.getClientRects().length);
   // Raios e faíscas em pixel atrás do item: estouram na chegada e depois só respiram.
