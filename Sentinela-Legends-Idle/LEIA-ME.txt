@@ -28,6 +28,9 @@ O QUE TEM
 - XP por hora do campeão em foco, sempre na tela. Arraste para mover.
 - Mochila (I): cada item mostra o retrato de todos que aproveitam. Passe o mouse nele
   para ver quanto cada um ganha e por quê. Vermelho = tire. Verde = ponha.
+- Atributos: na mochila, embaixo do boneco, com o que muda em cada troca.
+- O que falta: o próximo passo de cada campeão, do mais importante para o menos.
+- Baú: abra uma vez e ela diz se tem item melhor guardado.
 - Equipar: na mochila, escolha Farmar, Dano ou Poder e aperte "Equipar time". Ela
   mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Na primeira
   vez, aperte "Ler o time". Na aba Mochila, cada campeão pode ter o próprio objetivo,
@@ -45,7 +48,8 @@ O QUE TEM
   proíbem extensão que vigie o mercado.
 
 BOM SABER
-- Ela só mexe no jogo quando você aperta Equipar, Ler o time ou Desfazer. Não compra,
+- Ela só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a
+  mochila aberta, ela abre a janela Atributos (V) atrás. Não compra,
   não vende, não gasta pontos e não manda nada para fora.
 - As builds e os ganhos em % são estimativas de um simulador feito com os números da
   wiki. Confirme o XP por hora no Hunt Analyzer (H).

@@ -78,10 +78,13 @@ var SENT = (function () {
   }
   // Caminhos que transformam Vida/Armadura em dano só rendem com o set.
   const pedeSet = c => /Vida|Armadura/.test(c.dep);
-  function escolher(champ, tem, nivel, fixo) {
+  function escolher(champ, tem, nivel, fixo, usa) {
     if (fixo === 0 || fixo === 1 || fixo === 2) return { i: fixo, por: 'fixo' };
     const g = [0, 1, 2].map(p => gasto(champ, tem || {}, p)), mx = Math.max(...g);
-    if (mx >= 12) return { i: g.indexOf(mx), por: 'investido' };
+    if (mx >= 4 && g.filter(x => x === mx).length === 1) return { i: g.indexOf(mx), por: 'investido' };
+    // árvore ainda não lida ou sem pontos: os itens que ele já usa contam qual é a build
+    const q = [0, 1, 2].map(p => new Set((usa || []).map(x => x.id).filter(x => champ.p[p].s.slice(0, 6).includes(x))).size), mq = Math.max(...q);
+    if (mq >= 2 && q.filter(x => x === mq).length === 1) return { i: q.indexOf(mq), por: 'itens' };
     const ordem = [0, 1, 2].sort((a, b) => champ.s[b] - champ.s[a]);
     if (nivel < 60) { const a = ordem.find(i => !pedeSet(champ.p[i])); if (a !== undefined) return { i: a, por: a === ordem[0] ? 'melhor' : 'cedo' }; }
     return { i: ordem[0], por: 'melhor' };
