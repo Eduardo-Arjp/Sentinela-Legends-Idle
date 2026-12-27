@@ -231,6 +231,9 @@ const SENT_ITENS = (() => {
     for (const x of itens) { if (base(I, x.id).MS) { v += set.has(x.id) ? 5 : 0; continue; } n++; v += set.has(x.id) ? 14 : -24 * (1 - combina(I, champ, ch, p, x.id)); }
     return v - 24 * Math.max(0, 6 - n);
   }
+  // Vida que o Sion juntou nos abates desta caçada, sem a escala do nível. null = ainda não vi.
+  let juntou = null; const juntar = v => { juntou = v > 0 ? v : null; };
+  const vidaBase = n => n < 20 ? 600 + (n - 1) * 55 : 1645 + Math.min(300, (n - 20) * 1.3);
   // Avalia um conjunto de itens. Devolve as duas notas.
   function avaliar(I, champ, ch, p, nivel, itens) {
     const c = CLS[champ], longe = LONGE.has(champ), T = tipo(I, ch, p), n = Math.max(1, nivel), s = { AD: 0, AP: 0, HP: 0, AS: 0, crit: 0, CD: 0, AH: 0, LET: 0, PA: 0, PM: 0, PMf: 0, AR: 0, RM: 0, RV: 0, VU: 0, MS: 0, MSp: 0, MANA: 0, ADAP: 0, TEN: 0, CE: 0, APp: 0 };
@@ -244,8 +247,9 @@ const SENT_ITENS = (() => {
     s.AP *= 1 + s.APp;
     const vira = T.vida || /Vida/.test(ch.p[p].dep) ? s.HP * Math.min(1, n / 40) : 0; if (vira) s.AD += .016 * vira;
     // Sion: cada abate soma vida até voltar à Fonte (4 no comum, 15 no grande). Conto 2 horas de caçada, uns 2 mil abates por hora.
-    const junta = champ === 'sion' && vira ? 27000 * Math.min(1, n / 60) : 0; if (junta) { s.AD += .016 * junta; for (const it of itens) if (it.id === 'overlords-bloodmail') s.AD += .025 * junta; }
-    const adB = n < 20 ? 58 + (n - 1) * 2.4 : 104 + Math.min(20, (n - 20) * .05), hpB = n < 20 ? 600 + (n - 1) * 55 : 1645 + Math.min(300, (n - 20) * 1.3), tropa = n < 26;
+const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira ? Math.max(visto, 27000 * Math.min(1, n / 60)) : visto;
+    if (junta) { if (vira) s.AD += .016 * junta; for (const it of itens) if (it.sem !== 'efeito') s.AD += (it.id === 'overlords-bloodmail' ? .025 : it.id === 'atmas-impaler' ? .015 : 0) * junta; }
+    const adB = n < 20 ? 58 + (n - 1) * 2.4 : 104 + Math.min(20, (n - 20) * .05), hpB = vidaBase(n), tropa = n < 26;
     const aprox = n < 20 ? .5 + n * .015 : Math.min(1, .8 + (n - 20) * .0025);
     let crit = s.crit / 100; if (champ === 'yasuo' || champ === 'yone') crit *= 2; else if (c[1] < 1) crit *= .25;
     const dc = .75 + s.CD / 100 + Math.max(0, crit - 1) * .5, mc = 1 + Math.min(1, crit) * dc;
@@ -262,7 +266,7 @@ const SENT_ITENS = (() => {
         const d = v * cr * taxa * al(t) * (cd === -1 ? c[1] : c[0]) * .8; somaH(d, ap > ad + ba); if (cd > 0) usos += ah / cd;
       }
       const ct = CONTATO[champ]; const bv = as * (AD * mc + (ct ? ct[0] / 1.84 * aprox + ct[1] * s.AP : 0)) * c[1] * (champ === 'zeri' ? .35 : 1); bas += bv; soma(bv, false);
-      if (junta) { const d = junta * (.27 * al(3) * ah / 12 + .006 * as) * c[0] * .4 + (itens.some(x => x.id === 'titanic-hydra') ? junta * .02 * as * c[2] : 0); somaH(d, true); }
+      if (junta) { const d = (vira ? junta * (.27 * al(3) * ah / 12 + .006 * as) * c[0] * .4 : 0) + (itens.some(x => x.id === 'titanic-hydra') ? junta * .02 * as * c[2] : 0); somaH(d, true); }
       if (vira) { const d = vira * (.045 * al(3) * c[0] * .4 + .02 * Math.min(1, n / 100) * al(4)); somaH(d, true); } // talentos que transformam vida em dano
       if (T.contato) { const d = as * (18 + .1 * s.AP + .08 * bAD) * c[2]; bas += d; soma(d, true); }
       let am = 1, amh = 1, ammm = 1, lam = 0, vidaEf = 0, ms = 0;
@@ -281,7 +285,7 @@ const SENT_ITENS = (() => {
       // A penetração nunca passa de zero; cada ponto fixo que sobra dá só 0,15% de dano.
       const pas = r => 100 / (100 + Math.max(0, r)), rota = tropa, ar0 = rota ? (farm ? 3 : 10) : farm ? 28 : 42, rm0 = rota ? 0 : ar0, ar = ar0 * (1 - Math.min(.8, s.PA / 100)) - s.LET, rm = rm0 * (1 - Math.min(.8, s.PM / 100)) - s.PMf, sobra = x => 1 + .0015 * Math.max(0, -x);
       const D = D0 * am * ((1 - fm) * pas(ar) * sobra(ar) + fm * pas(rm) * sobra(rm) * ammm), vel = ms + s.MS * .11 + s.MSp;
-      const cura = (s.RV * bas / tot + s.VU) / 100, HP = hpB + s.HP + vidaEf, R = 1 + (45 + s.AR + 38 + s.RM) / 200;
+      const cura = (s.RV * bas / tot + s.VU) / 100, HP = hpB + s.HP + vidaEf + visto, R = 1 + (45 + s.AR + 38 + s.RM) / 200;
       return { D, HP, R, cura, vel, mana: s.MANA };
     };
     const a = calc('farm'), b = calc('poder');
@@ -450,6 +454,6 @@ const SENT_ITENS = (() => {
     const nota = [0, 1, 2].map(p => { const r = perfil(I, champ, ch, p).o, t = Object.values(r).reduce((a, b) => a + b, 0) || 1; let s = 0; for (const k in o) s += Math.min(o[k] / n, r[k] / t); return s + .08 * new Set(l.map(x => x.id).filter(x => ch.p[p].s.includes(x))).size; }), or = [0, 1, 2].sort((a, b) => nota[b] - nota[a]);
     return nota[or[0]] >= .5 && nota[or[0]] - nota[or[1]] >= .4 ? or[0] : null;
   }
-  return { peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { juntar, vidaBase, peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;

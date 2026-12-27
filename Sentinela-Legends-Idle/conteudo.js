@@ -4,9 +4,9 @@
   'use strict';
   if (window.__sentinela) return; window.__sentinela = true;
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
-  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, atributos: true };
-  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 } };
-  const VERSAO = '2.7.1';
+  const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, statsTela: true, atributos: true };
+  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null };
+  const VERSAO = '2.7.3';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -48,8 +48,9 @@
   const limparBusca = () => { busca = ''; campoBusca.value = ''; };
   const topo = h('div', { cl: 'topo' }, h('h2', {}, 'Sentinela'), campoBusca, sub, h('button', { cl: 'x', type: 'button', 'aria-label': 'Fechar', onclick: () => abrir(false) }, '×'));
   const painel = h('section', { cl: 'painel', role: 'dialog', 'aria-label': 'Sentinela', hidden: true }, topo, menu, corpo);
-  const xpEl = h('button', { cl: 'xph', type: 'button', hidden: true, title: 'Média da última hora, como no Hunt Analyzer. Um chefe paga muito XP de uma vez, por isso mostro também o ritmo sem ele. Arraste para mover, clique para ver quanto falta em cada nível.' }), xpH = {};
-  raiz.append(xpEl, marcas, camada, toasts, bolha, painel);
+  const xpEl = h('button', { cl: 'xph', type: 'button', hidden: true, title: 'Média da última hora. O Hunt Analyzer conta desde o começo da caçada, então os dois podem diferir um pouco. O XP de chefe é dividido por meia hora no mínimo. Arraste para mover, clique para ver quanto falta em cada nível.' }), xpH = {};
+  const stEl = h('button', { cl: 'sts', type: 'button', hidden: true, 'aria-label': 'Atributos do campeão em foco. Clique para ver todos.' });
+  raiz.append(xpEl, stEl, marcas, camada, toasts, bolha, painel);
 
   const prende = (v, max) => Math.max(4, Math.min(v, Math.max(4, max)));
   function colocar(e, p, dx, dy) {
@@ -64,7 +65,7 @@
     alca.addEventListener('pointerup', fim); alca.addEventListener('pointercancel', fim);
     if (clique) alca.addEventListener('click', () => { if (!alvo.dataset.mexeu) clique(); });
   }
-  arrastavel(bolha, bolha, 'bolha', () => abrir(!aberto)); arrastavel(topo, painel, 'painel'); arrastavel(xpEl, xpEl, 'xp', () => abrir(true, 'jornada'));
+  arrastavel(bolha, bolha, 'bolha', () => abrir(!aberto)); arrastavel(topo, painel, 'painel'); arrastavel(xpEl, xpEl, 'xp', () => abrir(true, 'jornada')); arrastavel(stEl, stEl, 'st', () => { const b = document.querySelector('button[aria-label^="Atributos (V"]'); if (b) b.click(); });
   // Tamanho do painel: puxe a borda direita, a de baixo ou o canto. Duplo clique volta ao padrão.
   const MIN = [520, 340], caber = () => { const r = painel.getBoundingClientRect(); return [innerWidth - r.left - 4, innerHeight - r.top - 4]; };
   function tamPainel(t, livre) {
@@ -107,7 +108,33 @@
     // cartão do time aberto com o mouse: aproveita o XP por hora que o jogo mostra
     for (const b of cart) { const d = b.getAttribute('aria-describedby'), t = d && document.getElementById(d), x = t && /XP\/h[\s\S]{0,40}?\n\s*([\d.,]+\s*(?:mil|mi|bi)?)/i.exec(t.innerText || ''), c = S.lerCartao(b.getAttribute('aria-label'), C); if (x && c) { const v = S.numero(x[1]); if (v && v !== G.xph[c.id]) { G.xph[c.id] = v; salvar('xph'); } } }
     const oq = document.querySelector('[aria-label^="Mochila: "][aria-label$="de ouro"]'), on = oq && /^Mochila: ([\d.]+)/.exec(oq.getAttribute('aria-label')); ouro = on ? +on[1].replace(/\./g, '') : null;
-    anotarGole(); medirXp(); lerArvoreAberta(); if (!obra) lerMochila(); lerBau(); lerSessao(); lerMapa(); avisosDoTime(ant);
+    anotarGole(); medirXp(); lerArvoreAberta(); if (!obra) lerMochila(); lerBau(); lerSessao(); lerMapa(); lerJunta(); avisosDoTime(ant);
+  }
+  // ---------- vida juntada do Sion ----------
+  // Cada abate dá vida até ele voltar à Fonte. Leio a barra de vida quando ele está em foco e desconto o que é dele e dos itens.
+  // A tela mostra a vida sem os abates por alguns segundos ao trocar de campeão: queda só vale se durar.
+  let juntaCai = 0, juntaK = '';
+  const juntaDe = () => G.junta && Date.now() - G.junta.em < 12 * 3600e3 ? G.junta.v : 0, naTela = v => S.curto(v * M.escala(nivelDe('sion'))), muitaVida = () => juntaDe() >= 27000 * Math.min(1, nivelDe('sion') / 60);
+  function lerJunta() {
+    const c = time.find(x => x.id === 'sion'); if (!c) return; let v = null;
+    if (!c.cacando) v = 0;
+    else if (foco && foco.id === 'sion' && G.veste.sion && !G.veste.sion.x) {
+      const e = [...document.querySelectorAll('footer.hd .hd-bt')].find(x => /^\s*Vida/.test(x.textContent)), m = e && /\/\s*([\d.,]+\s*(?:mil|mi)?)/.exec(e.textContent), t = m && S.numero(m[1]);
+      if (t) { const it = G.veste.sion.it.reduce((n, x) => n + (I[x.id] ? M.atributos(I, x, c.nivel).HP || 0 : 0), 0); v = Math.max(0, Math.round(t / M.escala(c.nivel) - (M.vidaBase(c.nivel) + it) * 1.1)); if (v < 1500) v = 0; }
+    }
+    const a = juntaDe();
+    if (v === null || v >= a * .7) juntaCai = 0; else { if (!juntaCai) juntaCai = Date.now(); if (Date.now() - juntaCai < 15000) v = null; }
+    if (v !== null && (!G.junta || Math.abs(v - G.junta.v) > a * .02 || Date.now() - G.junta.em > 600e3)) { G.junta = { v, em: Date.now() }; salvar('junta'); }
+    const n = juntaDe(), k = n ? String(Math.round(Math.log(n) * 8)) : ''; M.juntar(n); if (k !== juntaK) { juntaK = k; planoFeito = null; bauFeito = null; sozinho.clear(); contas.clear(); camadaTxt = ''; }
+    if (lider && muitaVida() && umaVez('junta', 6 * 3600e3)) avisar('a:junta', `Sion juntou ${naTela(n)} de vida`, 'Não dê B com ele: na Fonte ele perde tudo e recomeça do zero.', null, 'build');
+  }
+  document.addEventListener('pointerover', e => { if (e.target instanceof Element && e.target.closest('button[aria-label="Fonte"]') && foco && foco.id === 'sion' && juntaDe() && umaVez('juntaB', 60e3)) toast('Sion vai perder a vida juntada', `Na Fonte ele perde ${naTela(juntaDe())} de vida e recomeça do zero.`, null, 'build'); }, { passive: true, capture: true });
+  function blocoSion(i) {
+    const v = juntaDe(), lim = S.curto(27000 * Math.min(1, nivelDe('sion') / 60) * M.escala(nivelDe('sion'))), big = muitaVida(), tank = C.sion.p[0].n;
+    return h('div', { cl: 'aviso' }, h('div', {}, h('b', { cl: 'ouro' }, big ? `Sion juntou ${naTela(v)} de vida: a melhor build é a tank` : 'Com muita vida juntada, a melhor build é a tank'),
+      h('div', { cl: 'peq' }, `${tank} transforma vida em dano, e cada abate dá mais vida. Passa o ${C.sion.p[1].n} a partir de uns ${lim} de vida juntada, umas 2 horas de caçada.${v && !big ? ` Ele tem ${naTela(v)} agora.` : ''}`),
+      h('div', { cl: 'peq ruim' }, 'Se ele der B, perde toda essa vida e recomeça do zero. Mochila cheia em “Guardar no baú” e redistribuir a árvore também levam ele à Fonte.'),
+      big && i !== 0 ? h('div', { cl: 'peq' }, `Não volte só para trocar de caminho. Dá para aproveitar essa vida caçando: ${G.veste.sion && G.veste.sion.it.some(x => x.id === 'overlords-bloodmail') ? '' : `equipe ${I['overlords-bloodmail'].n} e `}ponha os próximos pontos em Peso Morto.`) : null));
   }
   // ---------- hunts ----------
   let faixaTier = null, champTier = null;
@@ -141,12 +168,33 @@
     return { ...S.hunts(g.z, falta, soD), build, falta, soD, velha, prox: g.prox, em: g.em, aqui: c && c.zona, completo: Object.values(g.z).every(z => z.l) };
   }
 
+  // Os 8 números do campeão em foco. O jogo os mantém no rodapé, mas esconde em tela baixa ou estreita: aí a Sentinela mostra os mesmos.
+  const NOMES_ST = { Attack_damage: 'Dano de ataque', Ability_power: 'Poder de habilidade', Armor: 'Armadura', Magic_resistance: 'Resistência mágica', Attack_speed: 'Velocidade de ataque', Ability_haste: 'Aceleração de habilidade', Critical_strike_chance: 'Chance de crítico', Movement_speed: 'Velocidade de movimento' };
+  let stTxt = '', stId = '';
+  function mostrarStats() {
+    const s = document.querySelector('footer.hd .hd-stats'), l = s ? [...s.querySelectorAll('.hd-st')] : [], some = !l.length || !foco || !G.cfg.statsTela || aberto || !!edicao || janelaAberta() || l[0].getClientRects().length > 0;
+    if (some) { stEl.hidden = true; return; }
+    const v = l.map(e => { const i = e.querySelector('img'), b = e.querySelector('b'), src = i ? i.getAttribute('src') : ''; return [src, b ? b.textContent.trim() : '', b && b.classList.contains('is-up') ? 'verde' : b && b.classList.contains('is-down') ? 'ruim' : '', NOMES_ST[decodeURIComponent(src).replace(/^.*\/|\.png.*$/g, '').replace(/ /g, '_')] || '']; }), t = JSON.stringify(v);
+    if (t !== stTxt) {
+      if (stId !== foco.id || stEl.children.length !== v.length) stEl.replaceChildren(...v.map(([src, n, cor, nome]) => h('span', { title: nome }, h('img', { src, alt: nome, draggable: 'false' }), h('b', { cl: cor }, n))));
+      else v.forEach(([, n, cor], i) => { // só o número que mudou pisca, verde se subiu e vermelho se caiu
+        const b = stEl.children[i].lastChild, ant = b.textContent; b.className = cor; if (ant === n) return; b.textContent = n; const d = S.numero(n) - S.numero(ant);
+        if (d && !calmo.matches && b.animate) b.animate([{ color: d > 0 ? '#4be0ae' : '#ff8b7b' }, {}], { duration: 900, easing: 'ease-out' });
+      });
+      stTxt = t; stId = foco.id;
+    }
+    stEl.classList.toggle('larga', innerWidth < 700 || innerHeight < 480); stEl.hidden = false; if (stEl.dataset.mexeu || stEl.matches(':active')) return;
+    // Encostado no rodapé. Se não couber antes dos efeitos ativos do jogo, sobe para cima deles.
+    const f = document.querySelector('footer.hd').getBoundingClientRect(), fx = document.querySelector('footer.hd .hd-fx'), x = fx && fx.getBoundingClientRect(), topo = x && x.width && f.left + stEl.offsetWidth > x.left ? Math.min(f.top, x.top) : f.top, k = [G.pos.st, f.left, topo, innerWidth, innerHeight, stEl.offsetWidth, stEl.offsetHeight].join();
+    if (stEl.dataset.k !== k) { stEl.dataset.k = k; colocar(stEl, G.pos.st, f.left, topo - stEl.offsetHeight - 5); }
+  }
   // XP por hora do campeão em foco, sem abrir o Hunt Analyzer.
-  let xpSalvo = 0;
+  let xpSalvo = 0, xpGuarda = 0;
   function medirXp() {
     const e = foco && foco.cacando && document.querySelector('footer.hd svg[aria-label$=" XP"]'), m = e && /^([\d.]+) \/ ([\d.]+) XP$/.exec(e.getAttribute('aria-label')), n = x => +x.replace(/\./g, '');
     if (m) { const a = Date.now(), x = xpH[foco.id] = S.anotarXp(xpH[foco.id], { k: foco.zona, n: foco.nivel, cur: n(m[1]), tot: n(m[2]), ...(D.xp[foco.nivel] - D.xp[foco.nivel - 1] === n(m[2]) ? { base: D.xp[foco.nivel - 1] } : {}) }, a), r = S.ritmoXp(x); if (r && r.ms >= 180000 && a - xpSalvo > 60000) { xpSalvo = a; const v = Math.round(r.sem || r.v); G.xph[foco.id] = v; G.real = { ...G.real, [foco.id]: { z: foco.zona, v } }; salvar('xph', 'real'); } }
     else if (foco && !foco.cacando) delete xpH[foco.id];
+    if (m && lider && Date.now() - xpGuarda > 20000) { xpGuarda = Date.now(); G.xpm = Object.fromEntries(Object.entries(xpH).filter(([, x]) => xpGuarda - x.em < 3600e3)); salvar('xpm'); }
     mostrarXp(!!m);
   }
   function mostrarXp(tem) {
@@ -182,7 +230,7 @@
     const ch = C[id], lida = !!G.arv[id], pts = S.pontosNoNivel(nivel || 1);
     const e = olhando === undefined ? escolha(id, nivel) : { i: olhando, por: 'olhando' };
     const tem = lida ? G.arv[id] : S.supor(ch, e.i, Math.max(0, pts - (foco && foco.id === id ? livres : 0)));
-    return { ch, lida, tem, i: e.i, por: e.por, gasto: S.gasto(ch, tem), pts, prox: S.proximos(ch, e.i, tem) };
+    return { ch, lida, tem, i: e.i, por: e.por, gasto: S.gasto(ch, tem), pts, prox: S.proximos(id === 'sion' && e.i !== 0 && muitaVida() ? { ...ch, b: ch.b.map(b => [['x2', 6, 1], ...b]) } : ch, e.i, tem) };
   }
 
   // ---------- destaque na árvore ----------
@@ -902,7 +950,7 @@
     if (lo && lo.t) { const v = lo.t - lo.u; por(v >= 25, v >= 25 ? `${v} espaços livres na mochila` : `Só ${plural(v, 'espaço livre', 'espaços livres')} na mochila`, v >= 25 ? `${lo.u} de ${lo.t} na última vez que você abriu.` : 'Venda ou guarde o que sobra antes. A aba Mochila mostra o que sai.'); } else por(null, 'Não vi sua mochila', 'Abra uma vez (I) para eu contar os espaços.');
     if (foco && livres > 0) { const p = plano(foco.id, foco.nivel).prox[0]; if (p && livres >= p.porNivel) por(false, `${C[foco.id].n} tem ${plural(livres, 'ponto livre', 'pontos livres')}`, dizPasso(foco.id, plano(foco.id, foco.nivel), livres, foco.nivel) + '.'); }
     const pt = planoTime(); if (pt && pt.passos.length) por(false, `${plural(pt.passos.length, 'troca de item pendente', 'trocas de item pendentes')}`, 'A aba Mochila equipa para você.');
-    if (time.some(c => c.id === 'sion' && caminhoDe('sion') === 0)) por(null, 'Sion: a vida ganha nos abates some na Fonte', 'Se a mochila estiver em “Guardar no baú”, ele volta quando ela enche e recomeça do zero.');
+    if (time.some(c => c.id === 'sion') && (caminhoDe('sion') === 0 || juntaDe())) por(null, juntaDe() ? `Sion juntou ${naTela(juntaDe())} de vida, e ela some na Fonte` : 'Sion: a vida ganha nos abates some na Fonte', 'Se a mochila estiver em “Guardar no baú”, ele volta quando ela enche e recomeça do zero.');
     const ruins = l.filter(x => x.bom === false).length, ordem = x => x.bom === false ? 0 : x.bom === null ? 1 : 2, niveis = time.map(c => [c, depois(c, hs)]).filter(x => x[1]);
     return [h('h2', { cl: ruins ? '' : 'verde' }, !time.length ? 'Não achei seu time na tela' : ruins ? `Arrume ${plural(ruins, 'coisa', 'coisas')} antes de sair` : 'Pode dormir'),
       h('div', { cl: 'lin quebra', st: { margin: '10px 0 14px' } }, 'Vou ficar fora por', h('span', { cl: 'seg' }, [6, 8, 10, 12].map(x => bt(x + ' h', () => { G.sono = { ...G.sono, h: x }; salvar('sono'); pintar(); }, { 'aria-pressed': String(x === hs) })))),
@@ -919,7 +967,7 @@
     const veredito = igual ? 'É o caminho dele hoje. Escolha outro para comparar.' : tenho >= 4 ? `Dá para trocar já: você tem ${tenho} dos ${itens.length} itens.` : `Junte mais itens antes: você tem ${tenho} dos ${itens.length}. Com 4 ele já rende.`;
     return [h('p', { cl: 'fraco' }, 'Veja como ficaria outro caminho antes de gastar ouro. Aqui nada muda no jogo.'), h('div', { cl: 'campeoes', st: { margin: '10px 0 14px' } }, Object.keys(C).sort((a, b) => C[a].n.localeCompare(C[b].n)).map(k => h('button', { type: 'button', 'aria-pressed': String(k === id), 'aria-label': C[k].n, title: C[k].n, onclick: () => { redCamp = k; redCam = null; pintar(); } }, retrato(k)))),
       h('h2', {}, `${ch.n}, nível ${n}`), h('div', { cl: 'cam' }, ch.p.map((x, k) => h('button', { type: 'button', 'aria-pressed': String(k === i), onclick: () => { redCam = { id, i: k }; pintar(); } }, h('span', { cl: 'tit' }, x.n), k === hoje ? h('span', { cl: 'peq verde' }, 'Hoje') : null, h('span', { cl: 'peq fraco' }, `${Math.round(ch.s[k] / Math.max(...ch.s) * 100)}% do maior teto`)))),
-      h('p', { cl: igual ? 'fraco' : tenho >= 4 ? 'verde' : 'ouro' }, veredito), S.pedeSet(p) ? h('p', { cl: 'peq fraco' }, `Este caminho depende de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}.`) : null, id === 'sion' && i === 0 ? h('p', { cl: 'peq fraco' }, 'O dano cresce com a vida que ele junta nos abates. Conte umas 2 horas de caçada sem voltar à Fonte para passar o Machado do Carrasco.') : null,
+      h('p', { cl: igual ? 'fraco' : tenho >= 4 ? 'verde' : 'ouro' }, veredito), S.pedeSet(p) ? h('p', { cl: 'peq fraco' }, `Este caminho depende de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}.`) : null, id === 'sion' ? blocoSion(i) : null,
       h('h3', {}, 'Itens'), h('div', { cl: 'set' }, on.map(([x, o]) => h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))))),
       h('h3', {}, `Onde pôr os ${pts} pontos, em ordem`), h('ol', { cl: 'lista' }, passos.map(q => h('li', { cl: 'lin' }, icone(id, q.t.g), h('div', { cl: 'cresce' }, h('b', {}, q.t.n), ` ${q.de}→${q.para}`, h('div', { cl: 'peq fraco' }, `${q.caminho < 0 ? 'Raiz' : ch.p[q.caminho].n} · ${plural(q.custo, 'ponto', 'pontos')}`), q.t.f ? h('div', { cl: 'peq ouro' }, 'Façanha: ' + q.t.f) : null)))),
       h('h3', {}, 'Quanto custa'), h('div', { cl: 'lin quebra' }, 'Já redistribuí', h('input', { type: 'number', min: '0', max: '12', value: String(usos), 'aria-label': 'Quantas vezes você já redistribuiu na conta', st: { width: '64px' }, onchange: e => { G.sono = { ...G.sono, red: Math.max(0, Math.min(12, Math.round(+e.target.value) || 0)) }; salvar('sono'); pintar(); } }), usos === 1 ? 'vez na conta' : 'vezes na conta'), h('p', { st: { marginTop: '8px' } }, 'A próxima custa ', h('b', { cl: ouro !== null && ouro < custo ? 'ruim' : 'ouro' }, S.curto(custo) + ' de ouro'), ouro !== null ? `. Você tem ${S.curto(ouro)}.` : '.'), h('p', { cl: 'peq fraco' }, 'Os pontos voltam todos e as façanhas ficam. O preço dobra a cada uso. Só dá para fazer na Fonte.')];
@@ -935,6 +983,7 @@
   }
   const blocoOff = () => [h('h3', {}, 'Fora do comum'), h('ul', { cl: 'lista' }, D.off.map(([id, p, t, d, x, s]) => h('li', { cl: 'lin', st: { alignItems: 'flex-start' } }, retrato(id), h('div', { cl: 'cresce' }, h('div', { cl: 'lin entre quebra' }, h('b', {}, t), h('span', { cl: 'peq ' + (s === 'Visto no jogo' ? 'verde' : s === 'Aposta' ? 'ouro' : 'fraco') }, s)), h('div', { cl: 'peq' }, d), h('div', { cl: 'peq fraco' }, x)), bt('Ver', () => { redCamp = id; redCam = { id, i: p }; ir('redistribuir'); }))))];
 
+  const QR_PIX = 'M4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM27 4h1v1h-1zM28 4h1v1h-1zM4 5h1v1h-1zM10 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM18 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM20 7h1v1h-1zM22 7h1v1h-1zM24 7h1v1h-1zM25 7h1v1h-1zM26 7h1v1h-1zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM14 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM27 10h1v1h-1zM28 10h1v1h-1zM13 11h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM17 12h1v1h-1zM18 12h1v1h-1zM24 12h1v1h-1zM25 12h1v1h-1zM4 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM25 14h1v1h-1zM27 14h1v1h-1zM28 14h1v1h-1zM4 15h1v1h-1zM6 15h1v1h-1zM9 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM28 15h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM28 16h1v1h-1zM4 17h1v1h-1zM6 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM11 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM21 17h1v1h-1zM23 17h1v1h-1zM27 17h1v1h-1zM4 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM14 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM22 18h1v1h-1zM23 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM4 19h1v1h-1zM8 19h1v1h-1zM12 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM28 19h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM12 21h1v1h-1zM13 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM7 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h1v1h-1zM16 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM28 23h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM7 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM15 24h1v1h-1zM17 24h1v1h-1zM18 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM7 25h1v1h-1zM8 25h1v1h-1zM10 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM27 25h1v1h-1zM28 25h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM7 26h1v1h-1zM8 26h1v1h-1zM10 26h1v1h-1zM14 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM13 27h1v1h-1zM19 27h1v1h-1zM20 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM7 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM10 28h1v1h-1zM12 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM25 28h1v1h-1zM28 28h1v1h-1z'; // https://livepix.gg/vortexsay
   const TELAS = {
     agora: ['Agora', () => {
       if (!foco) return [h('h3', {}, 'Procurando seu campeão'), h('p', {}, 'Entre no jogo e deixe o time aparecer na tela. Se continuar assim, aperte F5.')];
@@ -992,6 +1041,7 @@
         h('div', { cl: 'lin', st: { marginTop: '14px' } }, h('div', { cl: 'cresce' }, h('h2', {}, ch.n), h('div', { cl: 'peq fraco' }, c ? `Nível ${c.nivel} · ${pl.gasto} de ${pl.pts} pontos ${pl.lida ? 'gastos' : 'supostos'}` : 'Fora do seu time'))),
         h('div', { cl: 'cam' }, ch.p.map((p, i) => h('button', { type: 'button', 'aria-pressed': String(i === pl.i), onclick: () => { verCam = { id, i }; pintar(); } }, h('span', { cl: 'tit' }, p.n), i === usado.i ? h('span', { cl: 'peq verde' }, 'Em uso') : null, h('span', { cl: 'peq fraco' }, p.d), h('div', { cl: 'peq ' + (ch.s[i] === max ? 'verde' : 'fraco'), st: { marginTop: '6px' } }, ch.s[i] === max ? 'Maior teto na simulação' : `${Math.round(ch.s[i] / max * 100)}% do maior teto`), S.pedeSet(p) ? h('div', { cl: 'peq ouro' }, `Precisa de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}`) : null))),
         h('div', { cl: 'lin entre quebra' }, h('p', { cl: 'peq cresce ' + (olho === undefined ? 'fraco' : 'ouro') }, olho === undefined ? porque(pl) : `Você está só olhando. As indicações seguem ${ch.p[usado.i].n}.`), olho === undefined ? null : bt('Usar este caminho', () => { G.caminho = { ...G.caminho, [id]: olho }; verCam = null; salvar('caminho'); camadaTxt = ''; pintar(); }, { cl: 'bt cheio' }), usado.por === 'fixo' ? bt('Voltar ao automático', () => autoCam(id)) : null),
+        id === 'sion' ? blocoSion(pl.i) : null, id === 'twitch' ? h('p', { cl: 'peq fraco' }, 'Para farmar bando, o crítico limpa mais rápido: o AP espera o veneno juntar cargas. Em chefe, o AP bate cerca de 30% mais. É estimativa.') : null,
         (x => x ? h('div', { cl: 'aviso' }, h('div', {}, h('b', { cl: 'ouro' }, 'O caminho em uso não bate com a árvore'), h('div', { cl: 'peq fraco' }, `${x.fixo} está fixado (${plural(x.nf, 'ponto', 'pontos')}), mas ele tem ${x.n} em ${x.tem}. Os itens indicados seguem ${x.fixo}. Se não foi de propósito, use Voltar ao automático.`))) : null)(camTrocado(id)),
         (cam.ini && nivel < 100 ? [['Itens até o nível 100, em ordem', cam.ini], ['Itens do nível 100 em diante', cam.s]] : [['Itens deste caminho', cam.s]]).map(([tit, set]) => [h('h3', {}, tit), h('div', { cl: 'set' }, set.filter(x => I[x]).map(x => { return h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), (o => h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))(onde(id, x))), estrela(x)); }))]),
         (l => l && l.length ? [h('h3', {}, 'Se cair, vale trocar'), h('ul', { cl: 'lista' }, l.map(([a, b, g]) => h('li', { cl: 'lin' }, h('span', { cl: 'par' }, h('span', { cl: 'sai' }, fotoItem(a)), h('span', { cl: 'seta', 'aria-hidden': 'true' }, '→'), fotoItem(b)), h('div', { cl: 'cresce' }, h('div', { cl: 'q-l' }, I[b].n), h('div', { cl: 'peq fraco' }, `No lugar de ${I[a].n}. ${onde(id, b).t}`)), h('span', { cl: 'verde num' }, `+${g}%`)))), h('p', { cl: 'peq fraco' }, 'Só trocas em que dois cálculos diferentes concordam. O número é estimado, com a mesma letra nos dois.')] : null)((cam.up || [])[nivel < 100 ? 0 : 1]),
@@ -1080,6 +1130,14 @@
         h('h3', {}, 'Palavras'), area('destacar', 'Destacar', 'Separe com vírgula. Vale nome de item, de amigo ou do que você quer comprar', 'ex.: vendo mejai, força do vendaval'), liga('avisar', 'Avisar quando alguém falar', 'Só no canal que estiver aberto no chat, porque é o único que o jogo mostra'), area('esconder', 'Esconder mensagens com', 'Some só na sua tela', 'ex.: spoiler, política'),
         h('p', { cl: 'peq fraco', st: { marginTop: '12px' } }, 'Para mover ou aumentar a caixa inteira, use Interface. Não leio nem envio suas conversas para lugar nenhum.')];
     }],
+    apoie: ['Apoie o dev', () => {
+      const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); svg.setAttribute('viewBox', '0 0 33 33'); svg.setAttribute('shape-rendering', 'crispEdges'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR code de livepix.gg/vortexsay'); p.setAttribute('d', QR_PIX); p.setAttribute('fill', '#0b1222'); svg.append(p);
+      return [h('div', { cl: 'apoie' }, h('div', { cl: 'qr' }, svg), h('div', { cl: 'cresce' }, h('h2', {}, 'Apoie o dev'),
+        h('p', {}, 'A Sentinela é grátis e continua grátis. Se ela te ajudou, você pode mandar um Pix pelo LivePix.'),
+        h('p', { cl: 'fraco' }, 'Aponte a câmera do celular para o QR code ou abra a página.'),
+        h('div', { cl: 'lin quebra' }, h('a', { cl: 'bt cheio', href: 'https://livepix.gg/vortexsay', target: '_blank', rel: 'noopener noreferrer' }, 'Abrir o LivePix'), bt('Copiar o endereço', async e => { try { await navigator.clipboard.writeText('https://livepix.gg/vortexsay'); e.target.textContent = 'Copiado'; } catch (x) { e.target.textContent = 'livepix.gg/vortexsay'; } })),
+        h('p', { cl: 'peq fraco' }, 'livepix.gg/vortexsay. É opcional e não libera nada a mais. Este convite só aparece aqui, nunca por cima do jogo.')))];
+    }],
     ajustes: ['Ajustes', () => {
       const liga = (k, n, d) => h('label', { cl: 'cfg' }, h('span', {}, n, d ? h('small', {}, d) : null), h('input', { type: 'checkbox', checked: G.cfg[k], onchange: e => { G.cfg[k] = e.target.checked; salvar('cfg'); } }));
       const num = (k, n, d, min, max) => h('label', { cl: 'cfg' }, h('span', {}, n, d ? h('small', {}, d) : null), h('input', { type: 'number', value: G.cfg[k], min, max, st: { width: '120px' }, onchange: e => { const v = Math.max(min, Math.min(max, Math.round(+e.target.value) || min)); G.cfg[k] = v; e.target.value = v; salvar('cfg'); } }));
@@ -1090,7 +1148,7 @@
         h('p', { cl: 'peq fraco' }, 'A Sentinela não avisa sobre o mercado: os Termos de Uso do jogo proíbem.'),
         h('h3', {}, 'Quando cair um lendário'), escolha('festa', 'Festa na tela', 'Mostra o item, quem achou e o que fazer com ele', [['grande', 'Grande'], ['pequena', 'Pequena'], ['nao', 'Desligada']]), escolha('festaMin', 'A partir da letra', '', S.LETRAS.map(l => [l, l])), liga('festaEpico', 'Festejar épicos também'), liga('festaSom', 'Musiquinha da Sentinela', 'O jogo já tem o som dele em Configurações'), h('div', { cl: 'lin', st: { margin: '10px 0' } }, bt('Ver como fica', () => demoFesta())),
         h('h3', {}, 'Visual'), escolha('cor', 'Cor da Sentinela', '', [['ouro', 'Dourado'], ['azul', 'Azul'], ['lilas', 'Lilás'], ['coral', 'Coral']]),
-        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('atributos', 'Mostrar os atributos na mochila', 'Embaixo do boneco, com o que muda em cada troca'), liga('xpTela', 'Mostrar o XP por hora na tela', 'Do campeão em foco, sem abrir o Hunt Analyzer. Arraste para mover'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
+        h('h3', {}, 'Caçada'), liga('faxina', 'Mostrar o que vender no Lojista', '$ = pode vender. ? = veja o preço antes'), liga('marcarArvore', 'Marcar o próximo talento na árvore', 'Números 1, 2 e 3 por cima da árvore do jogo'), liga('marcarMochila', 'Mostrar as trocas na mochila', 'Número verde no que entra, vermelho no que sai'), liga('atributos', 'Mostrar os atributos na mochila', 'Embaixo do boneco, com o que muda em cada troca'), liga('xpTela', 'Mostrar o XP por hora na tela', 'Do campeão em foco, sem abrir o Hunt Analyzer. Arraste para mover'), liga('statsTela', 'Mostrar os atributos na tela', 'Ataque, poder, defesas e mais, ao vivo. Arraste para mover, clique para ver todos'), liga('avisoPontos', 'Lembrar de pontos livres'), liga('avisoCaca', 'Avisar quando um campeão parar'), liga('avisoPocao', 'Avisar poção acabando'), num('pocaoMin', 'Avisar com menos de', 'poções de vida', 1, 9999), liga('avisoDia', 'Avisar a virada do dia (6h)'),
         h('h3', {}, 'Cópia de segurança'), h('div', { cl: 'lin quebra' }, bt('Copiar meus ajustes', async e => { const { cfg, fav, caminho, modoDe, notas, ui, chat } = G; try { await navigator.clipboard.writeText(JSON.stringify({ sentinela: 1, cfg, fav, caminho, modoDe, notas, ui, chat })); e.target.textContent = 'Copiado'; } catch (x) { e.target.textContent = 'Não consegui copiar'; } }), h('input', { type: 'text', placeholder: 'Cole aqui para restaurar', 'aria-label': 'Restaurar ajustes', cl: 'cresce', onchange: e => { try { const j = JSON.parse(e.target.value); if (j.sentinela !== 1) throw 0; aplicar(j); salvar('cfg', 'fav', 'caminho', 'modoDe', 'notas', 'ui', 'chat'); pintar(true); } catch (x) { e.target.value = ''; e.target.placeholder = 'Texto inválido'; } } })),
         h('p', { cl: 'peq fraco', st: { marginTop: '16px' } }, 'A Sentinela lê a tela e muda o visual dela. Só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a mochila aberta, ela abre a janela Atributos (V) atrás. Não compra, não vende, não gasta pontos e não envia nada para fora.')];
     }]
@@ -1103,10 +1161,10 @@
     if (j.ui) G.ui = SENT_TELA.limpar(j.ui); if (j.chat) G.chat = SENT_CHAT.limpar(j.chat); for (const [k, l] of [['modoMoch', M.MODOS], ['huntMeta', ['xp', 'ouro', 'itens']], ['festa', ['grande', 'pequena', 'nao']], ['festaMin', S.LETRAS], ['cor', ['ouro', 'azul', 'lilas', 'coral']]]) if (!l.includes(G.cfg[k])) G.cfg[k] = PADRAO[k]; raiz.dataset.cor = G.cfg.cor;
     if (typeof j.notas === 'string') G.notas = j.notas;
   }
-  const FIGURA = { agora: 'compass', guia: 'quest_marker', hunts: 'sword', tiers: 'trophy', build: 'bolt', mercado: 'scales', mochila: '/ui/icons/bag.png', drops: 'star', itens: 'album', jornada: 'world_map', forja: 'anvil', dicas: 'question', interface: 'scroll_icon', dormir: 'moon', redistribuir: 'campfire', chat: 'chat', ajustes: 'gear' };
+  const FIGURA = { agora: 'compass', guia: 'quest_marker', hunts: 'sword', tiers: 'trophy', build: 'bolt', mercado: 'scales', mochila: '/ui/icons/bag.png', drops: 'star', itens: 'album', jornada: 'world_map', forja: 'anvil', dicas: 'question', interface: 'scroll_icon', dormir: 'moon', redistribuir: 'campfire', chat: 'chat', ajustes: 'gear', apoie: 'heart' };
   const figura = k => h('img', { cl: 'fig', src: FIGURA[k][0] === '/' ? FIGURA[k] : `/ui/qw/Icons/${FIGURA[k]}.png`, alt: '' });
   const ir = k => { limparBusca(); aba = k; pintar(true); mover(corpo, [{ opacity: .3 }, { opacity: 1 }], 160); };
-  const GRUPOS = [['Caçada', ['agora', 'guia', 'hunts', 'dormir']], ['Campeões', ['build', 'redistribuir', 'tiers']], ['Itens', ['mochila', 'itens', 'drops', 'forja']], ['Guia', ['jornada', 'dicas', 'mercado']], ['Sentinela', ['interface', 'chat', 'ajustes']]], botoes = {};
+  const GRUPOS = [['Caçada', ['agora', 'guia', 'hunts', 'dormir']], ['Campeões', ['build', 'redistribuir', 'tiers']], ['Itens', ['mochila', 'itens', 'drops', 'forja']], ['Guia', ['jornada', 'dicas', 'mercado']], ['Sentinela', ['interface', 'chat', 'ajustes', 'apoie']]], botoes = {};
   menu.append(...GRUPOS.map(([n, l]) => h('div', { cl: 'grupo', role: 'group', 'aria-label': n }, h('span', { cl: 'gt', 'aria-hidden': 'true' }, n), l.map(k => botoes[k] = h('button', { type: 'button', title: TELAS[k][0], onclick: () => ir(k) }, figura(k), h('span', {}, TELAS[k][0]))))));
   function pintar(topoDaTela) {
     if (!aberto) return;
@@ -1136,12 +1194,13 @@
   chrome.runtime.onMessage.addListener(m => { if (m && m.t === 'abrir') abrir(true, TELAS[m.aba] ? m.aba : 'agora'); else if (m && m.t === 'alternar') abrir(!aberto); else if (m && m.t === 'toast') toast(String(m.titulo), String(m.texto), I[m.item] ? m.item : null, TELAS[m.ir] ? m.ir : null); });
   chrome.storage.onChanged.addListener((mud, area) => { if (area !== 'local') return; for (const k in mud) if (k in G && mud[k].newValue !== undefined && mud[k].newValue !== null) { const e = ecos[k], pos = e ? e.indexOf(JSON.stringify(mud[k].newValue)) : -1; if (pos >= 0) { e.splice(0, pos + 1); continue; } if (k === 'ui' && edicao) continue; const n = mud[k].newValue; G[k] = k === 'ui' ? SENT_TELA.limpar(n) : k === 'chat' ? SENT_CHAT.limpar(n) : n; } });
   chrome.storage.local.get(Object.keys(G)).then(g => {
-    for (const k of ['arv', 'hunt', 'real', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole', 'lota', 'poder', 'bau', 'sessao', 'nov', 'atr', 'hist', 'marco', 'volta', 'golpe', 'fixa', 'sono']) if (g[k]) G[k] = g[k]; if (g.base !== 241) { G.bolsa = null; G.faixas = {}; G.base = 241; if (g.bolsa || g.faixas) salvar('bolsa', 'faixas'); salvar('base'); } /* leituras antigas podiam ter o nível errado */
+    for (const k of ['arv', 'hunt', 'real', 'xph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gole', 'lota', 'poder', 'bau', 'sessao', 'nov', 'atr', 'hist', 'marco', 'volta', 'golpe', 'fixa', 'sono', 'junta', 'xpm']) if (g[k]) G[k] = g[k]; if (g.base !== 241) { G.bolsa = null; G.faixas = {}; G.base = 241; if (g.bolsa || g.faixas) salvar('bolsa', 'faixas'); salvar('base'); } /* leituras antigas podiam ter o nível errado */
     for (const id in G.sessao) for (const z in G.sessao[id]) if (G.sessao[id][z].xp < 100) { delete G.sessao[id][z]; salvar('sessao'); } // até a 2.6, "1,3 mi" era lido como 1
     G.drops = SENT_DROPS.limpar(g.drops, I); if (!Object.keys(g).length) { G.nov = VERSAO; salvar('nov'); } aplicar(g); soltarFixados();
+    for (const id in G.xpm || {}) { const x = G.xpm[id]; if (x && Array.isArray(x.l) && x.l.length && Array.isArray(x.g) && Date.now() - x.em < 600e3) xpH[id] = x; } // F5 não recomeça a medida
     document.documentElement.append(host); arrumar();
     // Com duas abas do jogo abertas, só uma lê o mercado e avisa.
     navigator.locks.request('sentinela', () => { lider = true; return new Promise(() => {}); }).catch(() => { lider = true; });
-    tique(); t1 = setInterval(tique, 1000); t2 = setInterval(() => { try { if (!obra && tituloMoch() !== titVisto) lerMochila(); } catch (e) { console.error('[Sentinela] mochila', e); } try { marcar(); } catch (e) { marcas.textContent = ''; } try { if (!segura) tela.aplicar(G.ui); if (edicao) desenharEdicao(); } catch (e) { console.error('[Sentinela] interface', e); } try { chat.passar(G.chat); } catch (e) { console.error('[Sentinela] chat', e); } try { marcarLoja(); } catch (e) { faxCamada.textContent = ''; faxTxt = ''; console.error('[Sentinela] lojista', e); } try { desenharAtr(); } catch (e) { atrCamada.textContent = ''; atrTxt = ''; console.error('[Sentinela] atributos', e); } try { marcarMochila(); olharDica(); } catch (e) { camada.textContent = ''; console.error('[Sentinela] mochila', e); } }, 250);
+    tique(); t1 = setInterval(tique, 1000); t2 = setInterval(() => { try { mostrarStats(); } catch (e) { stEl.hidden = true; console.error('[Sentinela] números', e); } try { if (!obra && tituloMoch() !== titVisto) lerMochila(); } catch (e) { console.error('[Sentinela] mochila', e); } try { marcar(); } catch (e) { marcas.textContent = ''; } try { if (!segura) tela.aplicar(G.ui); if (edicao) desenharEdicao(); } catch (e) { console.error('[Sentinela] interface', e); } try { chat.passar(G.chat); } catch (e) { console.error('[Sentinela] chat', e); } try { marcarLoja(); } catch (e) { faxCamada.textContent = ''; faxTxt = ''; console.error('[Sentinela] lojista', e); } try { desenharAtr(); } catch (e) { atrCamada.textContent = ''; atrTxt = ''; console.error('[Sentinela] atributos', e); } try { marcarMochila(); olharDica(); } catch (e) { camada.textContent = ''; console.error('[Sentinela] mochila', e); } }, 250);
   });
 })();

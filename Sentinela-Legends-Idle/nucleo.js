@@ -191,9 +191,13 @@ var SENT = (function () {
   }
   function ritmoXp(h) {
     const a = h && h.l[0], b = h && h.l[h.l.length - 1]; if (!a || b[0] - a[0] < 60000 || b[1] <= a[1]) return null;
-    const v = (b[1] - a[1]) / (b[0] - a[0]) * 3600e3, g = h.g.filter(x => x[0] <= b[0]).map(x => x[1]), o = g.slice().sort((x, y) => x - y), meio = o[o.length >> 1], ms = b[2] - a[2];
+    const cru = (b[1] - a[1]) / (b[0] - a[0]) * 3600e3, g = h.g.filter(x => x[0] <= b[0]).map(x => x[1]), o = g.slice().sort((x, y) => x - y), meio = o[o.length >> 1], ms = b[2] - a[2];
     // Um chefe paga de 29 a 50 abates de uma vez; um monstro de elite, só 5.
     const comum = g.filter(x => x < meio * 20), chefe = g.length >= 8 && comum.length < g.length, sem = chefe && ms >= 60000 ? comum.reduce((x, y) => x + y, 0) / ms * 3600e3 : null;
+    // Poucos ganhos e um deles enorme: ainda não dá para saber o que é chefe.
+    if (g.length && g.length < 8 && o[o.length - 1] >= o[0] * 20) return null;
+    // O chefe vem a cada centenas de abates. Num começo de medida ele pesaria como se viesse toda hora, então divido o XP dele por meia hora no mínimo.
+    const doChefe = chefe ? g.filter(x => x >= meio * 20).reduce((x, y) => x + y, 0) : 0, v = sem !== null && b[0] - a[0] < 1800e3 ? Math.min(cru, sem + doChefe * 2) : cru;
     return { v, sem, ms: b[0] - a[0], falta: (h.tot - h.cur) / (sem || v) * 3600e3 };
   }
   // O que dá para comprar com os pontos que sobram no fim do plano. Cada opção é sozinha: não somam.
