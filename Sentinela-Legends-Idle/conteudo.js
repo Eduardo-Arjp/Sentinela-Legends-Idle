@@ -6,7 +6,7 @@
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, ouroTela: true, attrTela: false, contar: true, atributos: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, copiada: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, oph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, gemas: {}, patch: '', ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, topo: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, our: null, conta: null };
-  const VERSAO = '3.0.2', PATCH = '28/12/2026b'; // PATCH: última atualização do jogo que mudou itens, Poder ou XP; o que foi lido antes dela não vale mais
+  const VERSAO = '3.0.3', PATCH = '28/12/2026b'; // PATCH: última atualização do jogo que mudou itens, Poder ou XP; o que foi lido antes dela não vale mais
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -177,9 +177,12 @@
   }
   // O jogador é quem abre o mapa e clica nas zonas. Aqui só releio a tela logo depois do clique dele.
   document.addEventListener('click', () => { if (vivo && mapaJogo()) for (const ms of [250, 700, 1500]) setTimeout(() => { try { lerMapa(); } catch (e) { /* o mapa fechou */ } }, ms); }, true);
+  // os itens do caminho para o nível dele: a lista da faixa. Sem faixa, a build do caminho
+  const daFaixa = (cam, n) => { const f = cam.fx && (cam.fx.find(x => n >= x[0] && n < x[1]) || cam.fx[cam.fx.length - 1]); return f ? f[2] : cam.ini && n < 100 ? cam.ini : cam.s; };
+  const usaItem = (cam, i) => cam.s.includes(i) || (cam.ini || []).includes(i) || (cam.fx || []).some(f => f[2].includes(i));
   function huntDe(id) {
     const g = G.hunt[id]; if (!g) return null; const c = time.find(x => x.id === id), v = G.veste[id], tem = new Set([...(v ? v.it : []), ...(G.bolsa || [])].map(x => x.id));
-    const build = [...new Set(C[id].p[caminhoDe(id)].s)].filter(x => I[x] && I[x].c === 'l'), falta = build.filter(x => !tem.has(x)), soD = (i, z) => !(I[i].z || []).includes(z);
+    const build = [...new Set(daFaixa(C[id].p[caminhoDe(id)], c ? c.nivel : g.n))].filter(x => I[x] && I[x].c === 'l'), falta = build.filter(x => !tem.has(x)), soD = (i, z) => !(I[i].z || []).includes(z);
     const velha = c && Math.abs(c.nivel - g.n) > 1 ? `Lida no nível ${g.n}, e agora ele está no ${c.nivel}.` : g.it && jeito(id) && g.it !== jeito(id) ? 'Os itens dele mudaram depois da leitura.' : Date.now() - g.em > 864e5 ? `Lida ${quandoFoi(g.em)}.` : '';
     return { ...S.hunts(g.z, falta, soD), build, falta, soD, velha, prox: g.prox, em: g.em, aqui: c && c.zona, completo: Object.values(g.z).every(z => z.l) };
   }
@@ -310,7 +313,7 @@
   // Ao abrir a lista de trocas: confere as gemas do que está na mochila e serve ao time, sem trocar de campeão nem mexer na rolagem.
   async function lerJa() {
     if (lendoJa || obra || !moch) return; const p = planoTime(); if (!p) return; lendoJa = true;
-    const fim = Date.now() + 3000, entra = new Set(p.passos.filter(x => x.it).map(x => x.it.id)), quer = new Set(time.flatMap(c => [...C[c.id].p[caminhoDe(c.id)].s, ...((G.veste[c.id] || {}).it || []).map(x => x.id)]).map(M.fam));
+    const fim = Date.now() + 3000, entra = new Set(p.passos.filter(x => x.it).map(x => x.it.id)), quer = new Set(time.flatMap(c => [...C[c.id].p[caminhoDe(c.id)].s, ...daFaixa(C[c.id].p[caminhoDe(c.id)], c.nivel), ...((G.veste[c.id] || {}).it || []).map(x => x.id)]).map(M.fam));
     const rola = [...moch.d.querySelectorAll('*')].filter(e => e.scrollTop > 0).map(e => [e, e.scrollTop]), some = h('style', {}, '.it-tip{opacity:0!important}'); document.head.append(some);
     try {
       const mede = moch.id && modoDe(moch.id) === 'poder', l = moch.slots.filter(x => mede && semPoder(moch.id, x.it) || (entra.has(x.it.id) || quer.has(M.fam(x.it.id))) && temEncaixe(x.it) && !vistas.has('|' + chaveIt(x.it))).sort((a, b) => entra.has(b.it.id) - entra.has(a.it.id)), ja = moch.veste.filter(b => { const x = lerSlot(b); return x && temEncaixe(x) && !vistas.has(moch.id + '|' + chaveIt(x)); });
@@ -387,7 +390,7 @@
     for (const e of [...camada.children, ...faxCamada.children, ...atrCamada.children]) { if (e === dica) continue; const r = g && e.getBoundingClientRect(), v = r && r.left < g.right && r.right > g.left && r.top < g.bottom && r.bottom > g.top ? 'hidden' : ''; if (e.style.visibility !== v) e.style.visibility = v; }
     if (j && !obra && moch && sobre && sobre.isConnected && moch.d.contains(sobre)) { guardarGemas(sobre, j); anotarPoder(lerSlot(sobre), j.innerText); anotarMuda(lerSlot(sobre), j.innerText); }
   }
-  document.addEventListener('pointermove', e => { const s = e.target instanceof Element && e.target.closest('.it-slot'); if (s === sobre) return; sobre = s; if (s && vivo) for (const ms of [40, 140, 350]) setTimeout(() => { try { olharDica(); } catch (x) { /* a dica fechou */ } }, ms); }, { passive: true, capture: true });
+  document.addEventListener('pointermove', e => { const s = e.target instanceof Element && e.target.closest('.it-slot'); if (s === sobre) return; sobre = s; /* ao sair de cima também: é quando a dica some e a tira pode voltar */ if (vivo) for (const ms of [40, 140, 350]) setTimeout(() => { try { olharDica(); } catch (x) { /* a dica fechou */ } }, ms); }, { passive: true, capture: true });
   // Baú, na janela que só mostra: abre de qualquer lugar e não tira ninguém da caçada.
   function lerBau() {
     const d = [...document.querySelectorAll('[role=dialog].bk-win.is-peek')].find(x => x.getClientRects().length); if (!d) return;
@@ -416,7 +419,31 @@
   const modoDe = id => G.modoDe[id] || modo(), fica = id => G.modoDe[id] === 'fica', ganho = (x, k) => `${sinal(x[k])} ${OBJ[k].g}`;
   const mudarModo = k => { G.cfg.modoMoch = k; salvar('cfg'); camadaTxt = ''; dicaPresa = false; };
   const ganhos = (x, m) => [m, ...M.MODOS.filter(k => k !== m)].map((k, i) => [i ? ' · ' : null, h('span', { cl: x[k] < 0 ? 'ruim' : i ? 'fraco' : 'verde' }, ganho(x, k))]);
-  const grupoDe = (ids, cegos = semArv()) => ids.filter(id => !cegos.includes(id) && G.veste[id] && !G.veste[id].x && !fica(id)).map(id => ({ champ: id, modo: modoDe(id), ch: C[id], p: caminhoDe(id), nivel: nivelDe(id), ...valeDe(id), usa: G.veste[id].it.map(x => ({ ...x, ok: nivelDe(id) })) }));
+  // O motor confere o plano antes de valer: simula a caçada com e sem cada troca, e a peça que perde fica de fora daquele campeão.
+  let vetos = {}, confereK = '', conferindo = null; const notasM = new Map(), selo1 = () => Object.keys(vetos).map(c => c + [...vetos[c]].sort()).join('|');
+  async function notasDe(c, listas, arv) {
+    const base = { champ: c.id, nivel: c.nivel, zona: c.zona && S.ZONAS.some(z => z.n === c.zona) ? c.zona : S.zonaIdeal(c.nivel).n, arv }, ks = listas.map(l => JSON.stringify([c.id, c.nivel, base.zona, arv, praMotor(l).map(x => JSON.stringify(x)).sort()])), falta = ks.map((k, i) => i).filter(i => !notasM.has(ks[i]) && ks.indexOf(ks[i]) === i);
+    if (falta.length) { const x = await motor('caca', { lista: falta.map(i => ({ ...base, itens: praMotor(listas[i]) })), horas: .5, sementes: 4 }); if (notasM.size > 4000) notasM.clear(); falta.forEach((i, j) => notasM.set(ks[i], x[j].abates)); } return ks.map(k => notasM.get(k));
+  }
+  async function conferirPlano() {
+    const g0 = grupoDe(time.map(c => c.id)).map(x => ({ ...x, veta: new Set() })), melhor = {}, bolsa = G.bolsa, mod = modo(), fol = folga();
+    for (let rod = 0; rod < 4; rod++) {
+      let mudou = false; const q = M.arrumarTime(I, g0, bolsa, mod, 2, fol).quem;
+      for (const x of q) {
+        const e = g0.find(y => y.champ === x.champ), c = time.find(y => y.id === x.champ), arv = G.arv[x.champ], pr = x.modo === 'farm' && arv && c && M.provas(x, e.usa); if (!pr) continue;
+        const nt = await notasDe(c, pr.listas, arv), v = nt[1] / nt[0]; if (!Number.isFinite(v)) continue; if (!melhor[x.champ] || v > melhor[x.champ].v) melhor[x.champ] = { v, s: new Set(e.veta) };
+        const ruim = M.reprovadas(pr, nt); if (ruim.length) { ruim.forEach(m => e.veta.add(m)); mudou = true; }
+      }
+      if (!mudou) break;
+    }
+    const novo = {}; for (const id in melhor) { const s = melhor[id].v >= 1.005 ? melhor[id].s : new Set(['*']); if (s.size) novo[id] = s; } const era = selo1(); vetos = novo;
+    if (selo1() !== era) { planoFeito = null; bauFeito = null; sozinho.clear(); camadaTxt = ''; if (vivo) pintar(); }
+  }
+  function agendarConferencia(k) {
+    if (conferindo || obra || lendoJa || confereK === k) return; confereK = k;
+    conferindo = new Promise(ok => setTimeout(ok, 60)).then(() => conferirPlano()).catch(e => { console.warn('[Sentinela] o motor não conferiu o plano', e); }).then(() => { conferindo = null; }); // sem motor, vale a conta de sempre
+  }
+  const grupoDe = (ids, cegos = semArv()) => ids.filter(id => !cegos.includes(id) && G.veste[id] && !G.veste[id].x && !fica(id)).map(id => ({ champ: id, modo: modoDe(id), ch: C[id], p: caminhoDe(id), nivel: nivelDe(id), ...valeDe(id), veta: vetos[id], usa: G.veste[id].it.map(x => ({ ...x, ok: nivelDe(id) })) }));
   // Plano do time: quem fica com o quê, sem prometer a mesma peça para dois.
   let planoFeito = null; const folga = () => !G.lota || G.lota.u < G.lota.t;
   // O que o baú tem de melhor do que a mochila, para o time inteiro.
@@ -441,6 +468,7 @@
   function planoTime() {
     if (!G.bolsa || !time.length) return null;
     const g = grupoDe(time.map(c => c.id)), k = JSON.stringify([modo(), g.map(x => [x.champ, x.modo, x.p, x.nivel, x.usa]), G.faixas, poderV, folga(), semArv()]);
+    if (modo() === 'farm' || g.some(x => x.modo === 'farm')) agendarConferencia(k + bolsaTxt.length + JSON.stringify(time.map(c => [c.zona, G.arv[c.id]])) + G.bolsa.map(x => x.id + x.l + (x.r || 0)).join());
     if (planoFeito && planoFeito.k === k && planoFeito.b === G.bolsa) return planoFeito.r;
     const r = { ...M.arrumarTime(I, g, G.bolsa, modo(), 2, folga()), faltam: time.map(c => c.id).filter(id => (!G.veste[id] || semArv().includes(id)) && !fica(id)) }; planoFeito = { k, b: G.bolsa, r }; return r;
   }
@@ -646,6 +674,7 @@
     obra = { n: 0, tot: ids.length, rotulo: 'Lendo', parar: false }; fecharDica(); dicaPresa = false; abrir(false); camadaTxt = ''; let parou = false;
     try { if (await abrirMochila()) { if (botaoArv()) await lerArvores(ids); if (!obra.parar) await verNiveis(); lerMochila(); if (!obra.parar) await verGemas(ids); if (!obra.parar) await medirPoder(ids); } } catch (e) { console.error('[Sentinela] leitura antes de equipar', e); } finally { parou = obra.parar; obra = null; camadaTxt = ''; lerMochila(); }
     if (parou) return; mudou = ids.filter((x, i) => caminhoDe(x) !== antes[i]).map(x => `${C[x].n} está em ${C[x].p[caminhoDe(x)].n}`).join(', ');
+    planoTime(); if (conferindo) { obra = { n: 0, tot: 1, rotulo: 'Simulando', parar: false }; camadaTxt = ''; await Promise.race([conferindo, new Promise(ok => setTimeout(ok, 8000))]); parou = obra.parar; obra = null; camadaTxt = ''; if (parou) return; }
     equiparJa(id, mudou);
   }
   function equiparJa(id, mudou, volta = 0, ja = []) {
@@ -838,7 +867,7 @@
     if (v) {
       const ve = v.it.filter(x => x.f && M.fimDaFaixa(x.f) < n); if (ve.length) ps(false, `Troque ${plural(ve.length, 'item vencido', 'itens vencidos')}`, ve.map(x => `${nomeIt(x)}, da faixa ${x.f}`).join('; ') + '. Passou da faixa, o item perde força.', 'mochila');
       if (n >= 45) { const r = M.refinos(I, id, C[id], pl.i, n, v.it, modoDe(id) === 'fica' ? modo() : modoDe(id), custoRef)[0]; ps(!r, r ? `Refine ${I[r.it.id].n} até +${r.de + 1}` : 'Refino em dia', r ? `É o que mais rende por ouro: ${S.curto(r.o)} em média.` : 'Nenhum refino até +5 compensa agora.', 'forja'); }
-      const cam = C[id].p[pl.i], set = [...new Set((cam.ini && n < 100 ? cam.ini : cam.s))].filter(x => I[x] && I[x].c === 'l'), os = set.map(x => [x, onde(id, x)]), fal = os.filter(x => x[1].tem < 2), pr = fal.find(x => x[1].tem) || fal[0];
+      const cam = C[id].p[pl.i], set = [...new Set(daFaixa(cam, n))].filter(x => I[x] && I[x].c === 'l'), os = set.map(x => [x, onde(id, x)]), fal = os.filter(x => x[1].tem < 2), pr = fal.find(x => x[1].tem) || fal[0];
       if (n >= 20 && set.length) ps(!fal.length, fal.length ? `Build ${cam.n}: ${set.length - fal.length} de ${set.length} lendários` : `Build ${cam.n} completa`, pr ? `Próximo: ${I[pr[0]].n}. ${pr[1].t}.` : '', 'build');
     }
     const cb = pl.lida && U.combo(C[id], S.mapa(C[id]).m, pl.tem, S.custoAte); if (cb) ps(false, `Combo ${cb.n}: falta${cb.falta === 1 ? '' : 'm'} ${plural(cb.falta, 'ponto', 'pontos')}`, `${cb.quais.join(' e ')}. O combo é grátis: ${cb.e}`, 'build');
@@ -898,7 +927,7 @@
       if (x) return { t: 'ponha', champ: x.champ, x, m: m || modoDe(x.champ), tit: `Ponha em ${C[x.champ].n}`, txt: `${x.sai ? `No lugar de ${nomeIt(x.sai)}` : 'No espaço vago'}. ${ganho(x, m || modoDe(x.champ))}.`, g: ganho(x, m || modoDe(x.champ)) };
     }
     if (d.id === 'multitool') return { t: 'guarde', tit: 'Guarde', txt: 'Na Fonte, ela vira um de cinco lendários à sua escolha. Compare antes de confirmar.' };
-    const vira = M.VIRA[d.id], usa = c => C[c].p.some(p => p.s.includes(d.id) || vira && p.s.includes(vira) || (p.ini || []).includes(d.id)), meus = time.filter(c => usa(c.id)).map(c => C[c.id].n), outros = Object.keys(C).filter(c => usa(c) && !time.some(x => x.id === c)).map(c => C[c].n);
+    const vira = M.VIRA[d.id], usa = c => C[c].p.some(p => usaItem(p, d.id) || vira && usaItem(p, vira)), meus = time.filter(c => usa(c.id)).map(c => C[c.id].n), outros = Object.keys(C).filter(c => usa(c) && !time.some(x => x.id === c)).map(c => C[c].n);
     if (meus.length) return { t: 'guarde', tit: 'Guarde', txt: `${vira ? `Vira ${I[vira].n}, da build` : 'Faz parte da build'} de ${nomes(meus)}. Agora ainda não supera o que você tem.` };
     if (outros.length) return { t: 'sobra', tit: 'Seu time não usa', txt: `${vira ? `Vira ${I[vira].n}. ` : ''}Serve para ${nomes(outros)}. Dá para anunciar no Mercado.` };
     return { t: 'sobra', tit: 'Seu time não usa', txt: 'Veja o preço no Mercado antes de vender na loja.' };
@@ -1037,7 +1066,7 @@
     }
   }
 
-  const doTime = () => { const s = new Set(); for (const c of time) { const p = plano(c.id, c.nivel); const cam = C[c.id].p[p.i]; (cam.ini && c.nivel < 100 ? cam.ini : cam.s).forEach(x => s.add(x)); } return s; };
+  const doTime = () => { const s = new Set(); for (const c of time) { const p = plano(c.id, c.nivel); const cam = C[c.id].p[p.i]; [...cam.s, ...daFaixa(cam, c.nivel), ...daFaixa(cam, c.nivel + 50)].forEach(x => s.add(x)); } return s; };
 
   // ---------- telas ----------
   // Com ponto sobrando mas sem dar para um nível inteiro, o certo é guardar.
@@ -1053,7 +1082,7 @@
       h('p', { st: { marginTop: '10px' } }, p.t.e),
       p.t.f ? h('p', { cl: 'peq ouro', st: { marginTop: '8px' } }, `Façanha: ${p.t.f}` + (livre && livre !== p ? ` Se ainda não fechou, siga com ${livre.t.n}.` : '')) : null);
   }
-  const porque = (pl) => ({ fixo: 'Caminho que você escolheu.', itens: 'Pelos itens que ele já usa.', investido: 'É onde você já tem mais pontos. Trocar exige Redistribuir.', melhor: 'Foi o que rendeu mais na simulação de caçada.', cedo: 'Rende mais neste nível. O de maior teto depende de itens que você ainda não deve ter.' })[pl.por];
+  const porque = (pl) => ({ fixo: 'Caminho que você escolheu.', itens: 'Pelos itens que ele já usa.', investido: 'É onde você já tem mais pontos. Trocar exige Redistribuir.', melhor: 'Foi o que rendeu mais na simulação de caçada.', cedo: 'Bom para começar. O que mais rende na simulação pede itens de Vida ou Armadura que você ainda não deve ter.' })[pl.por];
   const avisosAgora = () => {
     const a = []; for (const c of time) { const x = camTrocado(c.id); if (x) a.push([`${C[c.id].n}: build fixada em ${x.fixo}`, `Ele tem ${x.n} pontos em ${x.tem}. Se não foi de propósito, abra Build e use Voltar ao automático.`]); }
     for (const c of time) {
@@ -1309,14 +1338,14 @@
   }
 
   function telaRedistribuir() {
-    const id = redCamp || (foco && foco.id) || 'locke', ch = C[id], c = time.find(x => x.id === id), n = c ? c.nivel : nivelDe(id), pts = S.pontosNoNivel(n), hoje = escolha(id, n).i, i = redCam && redCam.id === id ? redCam.i : hoje, p = ch.p[i], ini = p.ini && n < 100 ? p.ini : p.s, itens = ini.filter(x => I[x]).slice(0, 7), on = itens.map(x => [x, onde(id, x)]), tenho = on.filter(x => x[1].tem).length;
+    const id = redCamp || (foco && foco.id) || 'locke', ch = C[id], c = time.find(x => x.id === id), n = c ? c.nivel : nivelDe(id), pts = S.pontosNoNivel(n), hoje = escolha(id, n).i, i = redCam && redCam.id === id ? redCam.i : hoje, p = ch.p[i], ini = daFaixa(p, n), itens = ini.filter(x => I[x]).slice(0, 7), on = itens.map(x => [x, onde(id, x)]), tenho = on.filter(x => x[1].tem).length;
     const passos = []; for (const q of S.proximos(ch, i, {})) { if (q.total <= pts) { passos.push(q); continue; } const sobra = pts - (q.total - q.custo), da = Math.floor(sobra / q.porNivel); if (da > 0) passos.push({ ...q, para: q.de + da, custo: da * q.porNivel }); break; }
-    const usos = Math.max(0, Math.min(12, (G.sono.redC || {})[id] || 0)), custo = 5e5 * usos, tem = G.arv[id] ? S.gasto(ch, G.arv[id], i) : null, pct = Math.round(ch.s[i] / Math.max(...ch.s) * 100), igual = i === hoje;
+    const usos = Math.max(0, Math.min(12, (G.sono.redC || {})[id] || 0)), custo = 5e5 * usos, tem = G.arv[id] ? S.gasto(ch, G.arv[id], i) : null, pct = S.teto(ch, n)[i], igual = i === hoje;
     const veredito = igual ? 'É o caminho dele hoje. Escolha outro para comparar.' : tenho >= 4 ? `Dá para trocar já: você tem ${tenho} dos ${itens.length} itens.` : `Junte mais itens antes: você tem ${tenho} dos ${itens.length}. Com 4 ele já rende.`;
     return [h('p', { cl: 'fraco' }, 'Veja como ficaria outro caminho antes de gastar ouro. Aqui nada muda no jogo.'), h('div', { cl: 'campeoes', st: { margin: '10px 0 14px' } }, Object.keys(C).sort((a, b) => C[a].n.localeCompare(C[b].n)).map(k => h('button', { type: 'button', 'aria-pressed': String(k === id), 'aria-label': C[k].n, title: C[k].n, onclick: () => { redCamp = k; redCam = null; pintar(); } }, retrato(k)))),
-      h('h2', {}, `${ch.n}, nível ${n}`), h('div', { cl: 'cam' }, ch.p.map((x, k) => h('button', { type: 'button', 'aria-pressed': String(k === i), onclick: () => { redCam = { id, i: k }; pintar(); } }, h('span', { cl: 'tit' }, x.n), k === hoje ? h('span', { cl: 'peq verde' }, 'Hoje') : null, h('span', { cl: 'peq fraco' }, `${Math.round(ch.s[k] / Math.max(...ch.s) * 100)}% do maior teto`)))),
+      h('h2', {}, `${ch.n}, nível ${n}`), h('div', { cl: 'cam' }, ch.p.map((x, k) => h('button', { type: 'button', 'aria-pressed': String(k === i), onclick: () => { redCam = { id, i: k }; pintar(); } }, h('span', { cl: 'tit' }, x.n), k === hoje ? h('span', { cl: 'peq verde' }, 'Hoje') : null, h('span', { cl: 'peq fraco' }, S.selo(ch, n, k).t)))),
       h('p', { cl: igual ? 'fraco' : tenho >= 4 ? 'verde' : 'ouro' }, veredito), S.pedeSet(p) ? h('p', { cl: 'peq fraco' }, `Este caminho depende de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}.`) : null, id === 'sion' ? blocoSion(i) : null,
-      h('h3', {}, 'Itens'), h('div', { cl: 'set' }, on.map(([x, o]) => h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))))),
+      h('h3', {}, `Itens para o nível ${n}`), h('div', { cl: 'set' }, on.map(([x, o]) => h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))))),
       h('h3', {}, `Onde pôr os ${pts} pontos, em ordem`), h('ol', { cl: 'lista' }, passos.map(q => h('li', { cl: 'lin' }, icone(id, q.t.g), h('div', { cl: 'cresce' }, h('b', {}, q.t.n), ` ${q.de}→${q.para}`, h('div', { cl: 'peq fraco' }, `${q.caminho < 0 ? 'Raiz' : ch.p[q.caminho].n} · ${plural(q.custo, 'ponto', 'pontos')}`), q.t.f ? h('div', { cl: 'peq ouro' }, 'Façanha: ' + q.t.f) : null)))),
       h('h3', {}, 'Quanto custa'), h('div', { cl: 'lin quebra' }, 'Já redistribuí', h('input', { type: 'number', min: '0', max: '12', value: String(usos), 'aria-label': `Quantas vezes você já redistribuiu ${ch.n}`, st: { width: '64px' }, onchange: e => { G.sono = { ...G.sono, redC: { ...G.sono.redC, [id]: Math.max(0, Math.min(12, Math.round(+e.target.value) || 0)) } }; salvar('sono'); pintar(); } }), usos === 1 ? 'vez com este campeão' : 'vezes com este campeão'), h('p', { st: { marginTop: '8px' } }, !usos ? h('b', { cl: 'verde' }, 'A primeira deste campeão é grátis.') : ['A próxima custa ', usos > 2 ? 'cerca de ' : '', h('b', { cl: ouro !== null && ouro < custo ? 'ruim' : 'ouro' }, S.curto(custo) + ' de ouro'), ouro !== null ? `. Você tem ${S.curto(ouro)}.` : '.']), h('p', { cl: 'peq fraco' }, 'Os pontos voltam todos e as façanhas ficam. O preço conta por campeão: grátis, 500 mil, 1 milhão, e segue subindo. Confira no jogo antes de confirmar. Só dá para fazer na Fonte.')];
   }
@@ -1357,7 +1386,7 @@
       const topo = h('div', { cl: 'cam' }, Object.keys(META).map(k => h('button', { type: 'button', 'aria-pressed': String(m === k), onclick: () => { G.cfg.huntMeta = k; salvar('cfg'); pintar(); } }, h('span', { cl: 'tit' }, META[k].n), h('span', { cl: 'peq fraco' }, META[k].d))));
       const falta = time.filter(c => { const u = huntDe(c.id); return !u || !u.l.length || u.velha || (m === 'itens' && !u.completo); });
       const guia = falta.length ? h('p', { cl: 'guia' }, m === 'itens' ? 'Com o campeão em foco, abra o mapa (M) e clique em cada zona aberta. ' : 'Ponha o campeão em foco e abra o mapa (M) uma vez. ', 'Falta: ', h('b', {}, falta.map(c => C[c.id].n).join(', ')), '.') : null;
-      const manda = time.length && m !== 'itens' ? h('div', { cl: 'lin quebra', st: { margin: '10px 0' } }, bt(m === 'ouro' ? 'Mandar o time para o melhor ouro' : 'Mandar o time para o melhor XP', () => irZona(time.map(c => c.id), m), { cl: 'bt cheio', disabled: !!obra, title: 'Relê o mapa com cada campeão e só muda quem ganha 5% ou mais' }), h('span', { cl: 'peq fraco cresce' }, 'Só muda quem ganha 5% ou mais. Zona em que ele costuma morrer não entra.')) : null;
+      const manda = time.length && m !== 'itens' ? h('div', { cl: 'lin quebra', st: { margin: '10px 0' } }, bt(m === 'ouro' ? 'Mandar o time para o melhor ouro' : 'Mandar o time para o melhor XP', () => irZona(time.map(c => c.id), m), { cl: 'bt cheio', disabled: !!obra, title: 'Relê o mapa com cada campeão e só muda quem ganha 5% ou mais' }), h('span', { cl: 'peq fraco cresce', st: { flexBasis: '180px' } }, 'Só muda quem ganha 5% ou mais. Zona em que ele costuma morrer não entra.')) : null;
       return [topo, manda, guia, time.length ? null : h('p', { cl: 'fraco' }, 'Não achei seus campeões na tela.'), time.map(c => {
         const u = huntDe(c.id), cab = (...x) => h('div', { cl: 'lin' }, retrato(c.id), h('div', { cl: 'cresce' }, h('div', { cl: 'tit' }, C[c.id].n), h('div', { cl: 'peq fraco' }, `Nível ${c.nivel} · ${c.zona ? 'em ' + c.zona : c.estado || 'na Fonte'}`)), ...x);
         if (!u || !u.l.length) return h('section', { cl: 'cartao' }, cab(), h('p', { cl: 'fraco', st: { marginTop: '8px' } }, 'Ainda não vi o mapa com ele em foco.'), sessoes(c.id));
@@ -1384,23 +1413,23 @@
         abertoT ? h('div', { cl: 'tld' }, h('div', { cl: 'lin' }, retrato(abertoT[0]), h('div', { cl: 'cresce' }, h('div', { cl: 'tit' }, `${C[abertoT[0]].n}, tier ${letra(abertoT)}`), h('div', { cl: 'peq fraco' }, `Estimativa: ${dif(abertoT)}.`)), bt('Ver build', () => { champBuild = abertoT[0]; ir('build'); })),
           h('p', {}, 'Melhor caminho nesta faixa: ', h('b', {}, C[abertoT[0]].p[abertoT[4]].n), '. ' + (abertoT[2] === abertoT[3] ? `Ficou em ${abertoT[2]}º em todas as contas.` : `Ficou entre ${abertoT[2]}º e ${abertoT[3]}º, conforme a conta.`)), abertoT[5] ? h('p', { cl: 'fraco' }, abertoT[5]) : null) : h('p', { cl: 'peq fraco' }, 'Clique num campeão para ver o porquê. Borda verde: está no seu time.'),
         h('div', { cl: 'tl' }, Object.keys(LETRA).map(k => { const q = l.l.filter(x => letra(x) === k); return q.length ? h('div', { cl: 'tlr' }, h('b', { cl: 'tlk k' + k, title: LETRA[k] }, k), h('div', { cl: 'tlc' }, q.map(x => h('button', { type: 'button', cl: meus.has(x[0]) ? 'meu' : '', 'aria-pressed': String(!!abertoT && abertoT[0] === x[0]), title: C[x[0]].n + (meus.has(x[0]) ? ' (no seu time)' : ''), onclick: () => { champTier = champTier === x[0] ? null : x[0]; pintar(); } }, retrato(x[0]), h('span', {}, C[x[0]].n))))) : null; })),
-        blocoOff(), h('h3', {}, 'Como foi feita'), h('ul', { cl: 'pontos' }, h('li', {}, 'É para farmar XP e ouro em caçada. Para duelo, veja PvP, prévia.'), h('li', {}, 'Conta com o ritmo de XP e ouro de cada campeão nas 18 zonas, o ajuste de dano dele, a melhor build de talentos em cada nível e os itens do caminho.'), h('li', {}, 'É um cálculo meu com os números da wiki de ' + SENT_DADOS.tiersEm + ', não o resultado de jogadores. Os extremos são firmes; campeões vizinhos podem trocar de lugar. Mortes não entram na conta, nem a ajuda nova que 15 campeões ganharam no segundo e no terceiro caminho: o jogo não publicou os números dela.'), h('li', {}, 'O jogo ajusta o XP para todos subirem em ritmo parecido. Um campeão um tier abaixo com itens melhores passa na frente.'))];
+        blocoOff(), h('h3', {}, 'Como foi feita'), h('ul', { cl: 'pontos' }, h('li', {}, 'É para farmar XP e ouro em caçada. Para duelo, veja PvP, prévia.'), h('li', {}, 'Simula a caçada golpe a golpe em 23 níveis, com a melhor árvore e os melhores itens de cada campeão, e aplica o ritmo de XP e ouro dele em cada uma das 18 zonas. Mortes contam.'), h('li', {}, 'É um cálculo meu com os números da wiki de ' + SENT_DADOS.tiersEm + '. Conferi com caçadas de verdade de 7 campeões: Twitch, Aurelion Sol, Sion, Locke, Irelia, Lux e Lulu. Nos outros a certeza é menor, e por isso a faixa de posição deles é mais larga.'), h('li', {}, 'O jogo ajusta o XP para todos subirem em ritmo parecido. Um campeão um tier abaixo com itens melhores passa na frente.'))];
     }],
     build: ['Build', () => {
-      const id = champBuild || (foco && foco.id) || 'locke', c = time.find(x => x.id === id), nivel = c ? c.nivel : 1, usado = escolha(id, nivel), olho = verCam && verCam.id === id && verCam.i !== usado.i ? verCam.i : undefined, pl = plano(id, nivel, olho), ch = pl.ch, cam = ch.p[pl.i], max = Math.max(...ch.s), lista = verTudo ? ch.b[pl.i] : null;
+      const id = champBuild || (foco && foco.id) || 'locke', c = time.find(x => x.id === id), nivel = c ? c.nivel : 1, usado = escolha(id, nivel), olho = verCam && verCam.id === id && verCam.i !== usado.i ? verCam.i : undefined, pl = plano(id, nivel, olho), ch = pl.ch, cam = ch.p[pl.i], lista = verTudo ? ch.b[pl.i] : null;
       const fac = [], usa = new Set(ch.b[pl.i].map(x => x[0])); cam.t.forEach(t => { if (t.f && usa.has(t.i) && !(pl.tem[t.i] > 0)) fac.push(t); });
       const linha = (p, i) => h('li', { cl: 'lin' }, icone(id, p.t.g), h('div', { cl: 'cresce' }, h('div', {}, h('b', {}, p.t.n), ` ${p.de}→${p.para}`, p.pico ? h('span', { cl: 'verde peq' }, '  salto de dano') : null), h('div', { cl: 'peq fraco' }, p.t.e), p.t.f ? h('div', { cl: 'peq ouro' }, 'Façanha: ' + p.t.f) : null), h('div', { cl: 'pt', title: 'Nível do campeão em que este passo fecha' }, 'Nv ' + p.nivel));
       const passos = lista ? S.proximos(ch, pl.i, {}) : pl.prox;
       return [h('div', { cl: 'campeoes' }, Object.keys(C).sort((a, b) => C[a].n.localeCompare(C[b].n)).map(k => h('button', { type: 'button', 'aria-pressed': String(k === id), 'aria-label': C[k].n, title: C[k].n, onclick: () => { champBuild = k; pintar(true); } }, retrato(k)))),
         h('div', { cl: 'lin', st: { marginTop: '14px' } }, h('div', { cl: 'cresce' }, h('h2', {}, ch.n), h('div', { cl: 'peq fraco' }, c ? `Nível ${c.nivel} · ${pl.gasto} de ${pl.pts} pontos ${pl.lida ? 'gastos' : 'supostos'}` : 'Fora do seu time'))),
-        h('div', { cl: 'cam' }, ch.p.map((p, i) => h('button', { type: 'button', 'aria-pressed': String(i === pl.i), onclick: () => { verCam = { id, i }; pintar(); } }, h('span', { cl: 'tit' }, p.n), i === usado.i ? h('span', { cl: 'peq verde' }, 'Em uso') : null, h('span', { cl: 'peq fraco' }, p.d), h('div', { cl: 'peq ' + (ch.s[i] === max ? 'verde' : 'fraco'), st: { marginTop: '6px' } }, ch.s[i] === max ? 'Maior teto na simulação' : `${Math.round(ch.s[i] / max * 100)}% do maior teto`), S.pedeSet(p) ? h('div', { cl: 'peq ouro' }, `Precisa de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}`) : null))),
+        h('div', { cl: 'cam' }, ch.p.map((p, i) => h('button', { type: 'button', 'aria-pressed': String(i === pl.i), onclick: () => { verCam = { id, i }; pintar(); } }, h('span', { cl: 'tit' }, p.n), i === usado.i ? h('span', { cl: 'peq verde' }, 'Em uso') : null, h('span', { cl: 'peq fraco' }, p.d), h('div', { cl: 'peq ' + (S.selo(ch, nivel, i).bom ? 'verde' : 'fraco'), st: { marginTop: '6px' } }, S.selo(ch, nivel, i).t), S.pedeSet(p) ? h('div', { cl: 'peq ouro' }, `Precisa de itens de ${/Vida/.test(p.dep) ? 'Vida' : 'Armadura'}`) : null))),
         h('div', { cl: 'lin entre quebra' }, h('p', { cl: 'peq cresce ' + (olho === undefined ? 'fraco' : 'ouro') }, olho === undefined ? porque(pl) : `Você está só olhando. As indicações seguem ${ch.p[usado.i].n}.`), olho === undefined ? null : bt('Usar este caminho', () => { G.caminho = { ...G.caminho, [id]: olho }; verCam = null; salvar('caminho'); camadaTxt = ''; pintar(); }, { cl: 'bt cheio' }), usado.por === 'fixo' ? bt('Voltar ao automático', () => autoCam(id)) : null),
         G.copiada[id] && olho === undefined ? h('div', { cl: 'aviso' }, h('div', { cl: 'cresce' }, h('b', { cl: 'verde' }, `Seguindo a árvore de ${G.copiada[id].nome}`), h('div', { cl: 'peq fraco' }, 'Primeiro os talentos que faltam da árvore copiada, depois a ordem da Sentinela.')), bt('Parar de seguir', () => largarArvore(id))) : null,
         id === 'sion' ? blocoSion(pl.i) : null, id === 'twitch' ? h('p', { cl: 'peq fraco' }, 'Para farmar bando, o crítico limpa mais rápido: o AP espera o veneno juntar cargas. Em chefe, o AP bate cerca de 30% mais. É estimativa.') : null,
         (x => x ? h('div', { cl: 'aviso' }, h('div', {}, h('b', { cl: 'ouro' }, 'O caminho em uso não bate com a árvore'), h('div', { cl: 'peq fraco' }, `${x.fixo} está fixado (${plural(x.nf, 'ponto', 'pontos')}), mas ele tem ${x.n} em ${x.tem}. Os itens indicados seguem ${x.fixo}. Se não foi de propósito, use Voltar ao automático.`))) : null)(camTrocado(id)),
         blocoFaixas(id, cam, nivel),
-        (cam.fx ? [['A build final, para juntar aos poucos', cam.s]] : cam.ini && nivel < 100 ? [['Itens até o nível 100, em ordem', cam.ini], ['Itens do nível 100 em diante', cam.s]] : [['Itens deste caminho', cam.s]]).map(([tit, set]) => [h('h3', {}, tit), h('div', { cl: 'set' }, set.filter(x => I[x]).map(x => { return h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), (o => h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))(onde(id, x))), estrela(x)); }))]),
-        (l => l && l.length ? [h('h3', {}, 'Se cair, vale trocar'), h('ul', { cl: 'lista' }, l.map(([a, b, g]) => h('li', { cl: 'lin' }, h('span', { cl: 'par' }, h('span', { cl: 'sai' }, fotoItem(a)), h('span', { cl: 'seta', 'aria-hidden': 'true' }, '→'), fotoItem(b)), h('div', { cl: 'cresce' }, h('div', { cl: 'q-l' }, I[b].n), h('div', { cl: 'peq fraco' }, `No lugar de ${I[a].n}. ${onde(id, b).t}`)), h('span', { cl: 'verde num' }, `+${g}%`)))), h('p', { cl: 'peq fraco' }, 'Só trocas em que dois cálculos diferentes concordam. O número é estimado, com a mesma letra nos dois.')] : null)((cam.up || [])[nivel < 100 ? 0 : 1]),
+        (cam.fx ? [] : cam.ini && nivel < 100 ? [['Itens até o nível 100, em ordem', cam.ini], ['Itens do nível 100 em diante', cam.s]] : [['Itens deste caminho', cam.s]]).map(([tit, set]) => [h('h3', {}, tit), h('div', { cl: 'set' }, set.filter(x => I[x]).map(x => { return h('div', { cl: 'lin' }, fotoItem(x), h('div', { cl: 'cresce' }, h('div', { cl: 'q-' + I[x].c }, I[x].n), (o => h('div', { cl: 'peq ' + (o.tem === 2 ? 'verde' : o.tem ? 'ouro' : 'fraco') }, o.t))(onde(id, x))), estrela(x)); }))]),
+        (l => l && l.length ? [h('h3', {}, 'Se cair, vale trocar'), h('ul', { cl: 'lista' }, l.map(([a, b, g]) => h('li', { cl: 'lin' }, h('span', { cl: 'par' }, h('span', { cl: 'sai' }, fotoItem(a)), h('span', { cl: 'seta', 'aria-hidden': 'true' }, '→'), fotoItem(b)), h('div', { cl: 'cresce' }, h('div', { cl: 'q-l' }, I[b].n), h('div', { cl: 'peq fraco' }, `No lugar de ${I[a].n}. ${onde(id, b).t}`)), h('span', { cl: 'verde num' }, `+${g}%`)))), h('p', { cl: 'peq fraco' }, 'Só trocas em que dois cálculos diferentes concordam. O número é estimado, com a mesma letra nos dois.')] : null)(cam.fx ? null : (cam.up || [])[nivel < 100 ? 0 : 1]),
         h('div', { cl: 'lin entre', st: { marginTop: '18px' } }, h('h3', { st: { margin: 0 } }, verTudo ? 'Ordem completa, do zero' : 'Seus próximos passos'), bt(verTudo ? 'Ver só o que falta' : 'Ver do zero ao 500', () => { verTudo = !verTudo; pintar(); })),
         h('ol', { cl: 'lista', st: { marginTop: '6px' } }, passos.map(linha)),
         sobraPontos(ch, pl.i, lista ? {} : pl.tem),
@@ -1444,11 +1473,12 @@
       listar();
       return [h('input', { type: 'text', value: buscaItem, placeholder: 'Nome, família ou atributo', 'aria-label': 'Buscar item', st: { width: '100%' }, oninput: e => { buscaItem = e.target.value; listar(); } }), h('div', { cl: 'lin quebra', st: { margin: '10px 0' } }, [['l', 'Lendários'], ['e', 'Épicos'], ['b', 'Básicos e botas'], ['fav', 'Favoritos'], ['t', 'Todos']].map(([k, n]) => bt(n, () => { filtroItem = k; pintar(true); }, { 'aria-pressed': String(filtroItem === k) }))), res, h('p', { cl: 'peq fraco' }, 'Atributos da letra A, na faixa em que o item aparece primeiro. A letra D de qualquer lendário já cai desde Krugs · Azul.')];
     }],
+    // Todo item pede o nível em que a faixa dele começa.
     jornada: ['Jornada', () => {
-      const n = foco ? foco.nivel : 1, id = foco && foco.id, xph = id && G.xph[id], alvo = [20, 45, 50, 60, 100, 140, 190, 250, 315, 400, 500].filter(x => x > n).slice(0, 5);
-      const falta = a => D.xp[a - 1] - D.xp[Math.min(n, 500) - 1], tb = h('tbody'), encher = v => { tb.textContent = ''; alvo.forEach(a => tb.append(h('tr', {}, h('td', {}, 'Nível ' + a), h('td', { cl: 'num' }, S.curto(falta(a)) + ' de XP'), h('td', { cl: 'num' }, v ? S.tempo(falta(a) / v * 3600e3) : '—')))); }; encher(xph);
-      return [h('h3', {}, 'Quanto falta'), h('div', { cl: 'lin quebra' }, h('label', { cl: 'lin' }, 'XP por hora', h('input', { type: 'text', value: xph ? S.curto(xph) : '', placeholder: 'ex.: 189 mil', st: { width: '130px' }, onchange: e => { const v = S.numero(e.target.value); if (id && v > 0) { G.xph[id] = v; salvar('xph'); encher(v); } } })), h('span', { cl: 'peq fraco cresce' }, 'Passe o mouse no cartão do campeão que eu leio sozinha.')),
-        alvo.length ? h('table', { st: { marginTop: '8px' } }, tb) : h('p', {}, 'Você já passou do nível 500.'), h('p', { cl: 'peq fraco', st: { marginTop: '6px' } }, 'Conta no ritmo de agora, sem mudança de zona. O tempo real muda quando você sobe de zona.'),
+      const n = foco ? foco.nivel : 1, id = foco && foco.id, xph = id && G.xph[id], alvo = FAIXAS_IT.filter(x => x > n), daqui = FAIXAS_IT.filter(x => x <= n).pop();
+      const falta = a => D.xp[a - 1] - D.xp[Math.min(n, 500) - 1], tb = h('tbody'), encher = v => { tb.textContent = ''; alvo.forEach(a => tb.append(h('tr', {}, h('td', {}, 'Itens da faixa ' + a), h('td', { cl: 'num' }, plural(a - n, 'nível', 'níveis')), h('td', { cl: 'num' }, S.curto(falta(a)) + ' de XP'), h('td', { cl: 'num' }, v ? S.tempo(falta(a) / v * 3600e3) : '—')))); }; encher(xph);
+      return [h('h3', {}, 'Quanto falta para cada faixa de item'), foco ? h('p', { cl: 'peq fraco' }, `${C[id].n} está no nível ${n} e já usa itens até a faixa ${daqui}. A dica do item mostra a faixa: “150–200” pede nível 150.`) : null, h('div', { cl: 'lin quebra' }, h('label', { cl: 'lin' }, 'XP por hora', h('input', { type: 'text', value: xph ? S.curto(xph) : '', placeholder: 'ex.: 189 mil', st: { width: '130px' }, onchange: e => { const v = S.numero(e.target.value); if (id && v > 0) { G.xph[id] = v; salvar('xph'); encher(v); } } })), h('span', { cl: 'peq fraco cresce' }, 'Passe o mouse no cartão do campeão que eu leio sozinha.')),
+        alvo.length ? h('table', { st: { marginTop: '8px' } }, tb) : h('p', {}, 'Você já usa itens de todas as faixas.'), h('p', { cl: 'peq fraco', st: { marginTop: '6px' } }, 'Conta no ritmo de agora, sem mudança de zona. O tempo real muda quando você sobe de zona.'),
         blocoRitmo(), h('h3', {}, 'O que fazer em cada fase'), T.jornada.map(([a, b, t, l]) => h('div', { cl: n >= b ? 'feito' : '', st: { margin: '0 0 14px' } }, h('div', { cl: 'lin' }, h('b', { cl: n >= a && n < b ? 'verde' : '' }, t), h('span', { cl: 'peq fraco' }, `nível ${a} a ${b - 1}${n >= a && n < b ? ' · você está aqui' : ''}`)), h('ul', { cl: 'pontos' }, l.map(x => h('li', {}, x))))),
         h('h3', {}, 'Zonas'), h('table', {}, h('thead', {}, h('tr', {}, ['Zona', 'Níveis', 'Abre', 'Chefe', 'Seu XP'].map(x => h('th', {}, x)))), h('tbody', {}, S.ZONAS.map(z => h('tr', { cl: S.zonaIdeal(n) === z ? 'aqui' : '' }, h('td', {}, z.n), h('td', { cl: 'num' }, `${z.de}–${z.ate}`), h('td', { cl: 'num' }, z.abre), h('td', {}, z.chefe || '—'), h('td', { cl: 'num' }, n < z.abre ? '—' : S.parteXp(n, z) + '%')))))];
     }],
@@ -1517,6 +1547,7 @@
     if (j.ui) G.ui = SENT_TELA.limpar(j.ui); if (j.chat) G.chat = SENT_CHAT.limpar(j.chat); for (const [k, l] of [['modoMoch', M.MODOS], ['huntMeta', ['xp', 'ouro', 'itens']], ['festa', ['grande', 'pequena', 'nao']], ['festaMin', S.LETRAS], ['cor', ['ouro', 'azul', 'lilas', 'coral']]]) if (!l.includes(G.cfg[k])) G.cfg[k] = PADRAO[k]; raiz.dataset.cor = G.cfg.cor;
     if (typeof j.notas === 'string') G.notas = j.notas;
   }
+  const FAIXAS_IT = [1, 20, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500];
   const FIGURA = { agora: 'compass', guia: 'quest_marker', hunts: 'sword', tiers: 'trophy', build: 'bolt', mercado: 'scales', mochila: '/ui/icons/bag.png', drops: 'star', itens: 'album', jornada: 'world_map', forja: 'anvil', dicas: 'question', interface: 'scroll_icon', dormir: 'moon', redistribuir: 'campfire', topo: 'pass', simular: 'search', chat: 'chat', ajustes: 'gear', apoie: 'heart' };
   const figura = k => h('img', { cl: 'fig', src: FIGURA[k][0] === '/' ? FIGURA[k] : `/ui/qw/Icons/${FIGURA[k]}.png`, alt: '' });
   const ir = k => { limparBusca(); aba = k; pintar(true); mover(corpo, [{ opacity: .3 }, { opacity: 1 }], 160); };

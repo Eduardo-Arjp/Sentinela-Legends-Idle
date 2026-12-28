@@ -46,10 +46,10 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Atributos:** na mochila, embaixo do boneco, com o que muda ao passar o mouse num item ou trocar.
 - **O que falta:** o próximo passo de cada campeão, do mais importante para o menos.
 - **Baú:** abra uma vez, mesmo caçando, e ela diz se tem item melhor guardado.
-- **Equipar com um clique:** escolha **Farmar**, **Dano** ou **Poder** e aperte **Equipar time**. Ela mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Cada campeão pode ter o próprio objetivo, ou ficar como está.
+- **Equipar com um clique:** escolha **Farmar**, **Dano** ou **Poder** e aperte **Equipar time**. Em Farmar, ela simula a caçada com e sem cada troca antes de sugerir. Ela mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Cada campeão pode ter o próprio objetivo, ou ficar como está.
 - **Interface:** mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
 - **Chat:** tamanho da letra, transparência, palavras em destaque e mensagens escondidas.
-- **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto falta para o próximo nível, custo do refino e um guia por fase.
+- **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto tempo falta para cada faixa de item, custo do refino e um guia por fase.
 - **Avisos:** campeão parado, poção acabando, mochila cheia e pontos livres.
 
 **Mercado:** a Sentinela não lê os anúncios. Os Termos de Uso do jogo (item 4.5) proíbem extensão que vigie o mercado.

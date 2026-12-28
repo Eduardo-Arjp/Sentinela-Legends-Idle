@@ -78,6 +78,21 @@ var SENT = (function () {
   }
   // Caminhos que transformam Vida/Armadura em dano só rendem com o set.
   const pedeSet = c => /Vida|Armadura/.test(c.dep);
+  // Quanto cada caminho rende perto deste nível, em % do melhor. Junta a faixa de agora com as duas seguintes,
+  // para não mandar redistribuir a cada faixa nova.
+  const FAIXAS = [1, 20, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500], EMPATE = 95;
+  function teto(champ, nivel) {
+    let v = champ.s;
+    if (champ.t) {
+      let k = 0; while (k < 11 && FAIXAS[k + 1] <= (nivel || 1)) k++;
+      const l = champ.t.slice(k, k + 3); v = [0, 1, 2].map(i => l.reduce((a, x) => a + x[i], 0) / l.length);
+    }
+    const mx = Math.max(...v); return v.map(x => Math.round(x / mx * 100));
+  }
+  function selo(champ, nivel, i) {
+    const v = teto(champ, nivel), mx = Math.max(...v), perto = v.filter(x => x >= EMPATE).length;
+    return v[i] >= EMPATE ? { bom: true, t: perto > 1 ? 'Empatado entre os melhores' : 'O que mais rende na simulação', v: v[i] } : { bom: false, t: v[i] + '% do melhor caminho', v: v[i] };
+  }
   function escolher(champ, tem, nivel, fixo, usa) {
     if (fixo === 0 || fixo === 1 || fixo === 2) return { i: fixo, por: 'fixo' };
     const g = [0, 1, 2].map(p => gasto(champ, tem || {}, p)), mx = Math.max(...g);
@@ -85,7 +100,7 @@ var SENT = (function () {
     // árvore ainda não lida ou sem pontos: os itens que ele já usa contam qual é a build
     const q = [0, 1, 2].map(p => new Set((usa || []).map(x => x.id).filter(x => champ.p[p].s.slice(0, 6).includes(x))).size), mq = Math.max(...q);
     if (mq >= 2 && q.filter(x => x === mq).length === 1) return { i: q.indexOf(mq), por: 'itens' };
-    const ordem = [0, 1, 2].sort((a, b) => champ.s[b] - champ.s[a]);
+    const tt = teto(champ, nivel), ordem = [0, 1, 2].sort((a, b) => tt[b] - tt[a]);
     if (nivel < 60) { const a = ordem.find(i => !pedeSet(champ.p[i])); if (a !== undefined) return { i: a, por: a === ordem[0] ? 'melhor' : 'cedo' }; }
     return { i: ordem[0], por: 'melhor' };
   }
@@ -248,6 +263,6 @@ var SENT = (function () {
     }
     return m;
   }
-  return { lugarDica, restantes, lerItem, anotarXp, ritmoXp, anotarOuro, ritmoOuro, lerDicaTime, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  return { teto, selo, lugarDica, restantes, lerItem, anotarXp, ritmoXp, anotarOuro, ritmoOuro, lerDicaTime, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;
