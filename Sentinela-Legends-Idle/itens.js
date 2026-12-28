@@ -33,7 +33,7 @@ const SENT_ITENS = (() => {
   /* Efeitos. Números da tela na faixa do item; a conta divide pela escala.
      h: a cada ataque [fixo, AP, AD, vida máx. do alvo, alvos]   e: de tempos em tempos [fixo, AP, AD, vida máx. do alvo, alvos, segundos]
      l: Lâmina Arcana [fixo, AP, AD base, vida do alvo]           q: queima por habilidade, por segundo [fixo, AP, vida do alvo, alvos]
-     m: dano a mais em tudo; mh: só habilidade; mc: só elite e chefe; x: atributos a mais; d: vida efetiva a mais (base); r: parte à distância
+     m: dano a mais em tudo; mh: só habilidade; mc: só elite e chefe; x: atributos a mais; d: vida efetiva a mais (base), dl: a mesma à distância; r: parte à distância, rv: só da vida do alvo, antes do limite; fis: dano físico
      w: o porquê, em linguagem simples */
   const F = {
     'the-collector': { m: .05, w: 'Mata na hora monstro comum com pouca vida, e esse abate ainda rende 3% mais ouro.' },
@@ -65,13 +65,13 @@ const SENT_ITENS = (() => {
     'shadowflame': { m: .07, w: 'Bate 20% mais forte em monstro que já está ferido.' },
     'stormrazor': { e: [184, 0, 0, 0, 1, 8], w: 'Carrega choques que somam dano no ataque.' },
     'voltaic-cyclosword': { e: [0, 0, 0, .06, 1, 7], x: { LET: 6 }, w: 'Andar entre os bandos carrega um golpe bem forte.' },
-    'essence-reaver': { l: [25, 0, 1.25, 0], w: 'Depois de cada habilidade o próximo ataque bate mais forte e devolve mana.' },
+    'essence-reaver': { l: [25, 0, .9, 0], w: 'Depois de cada habilidade o próximo ataque bate mais forte e devolve mana.' },
     'trinity-force': { l: [0, 0, 2, 0], w: 'Depois de cada habilidade o próximo ataque bate muito mais forte.' },
     'lich-bane': { l: [0, .45, .75, 0], w: 'Depois de cada habilidade o próximo ataque bate muito mais forte.' },
     'iceborn-gauntlet': { l: [0, 0, 1.5, 0], d: 60, w: 'Depois de cada habilidade o próximo ataque bate mais forte e deixa o grupo lento.' },
     'divine-sunderer': { l: [0, 0, 1.8, .05], d: 100, w: 'Depois de cada habilidade o próximo ataque bate muito mais forte e cura.' },
     'night-harvester': { e: [294, .4, 0, 0, 2.5, 7], w: 'Solta um dano extra alto em cada monstro novo, ótimo para limpar grupo.' },
-    'reapers-toll': { h: [0, 0, 0, .012, 1], x: { AS: 15 }, w: 'Cada ataque tira uma parte da vida máxima do monstro.' },
+    'reapers-toll': { h: [0, 0, 0, .01, 1], x: { AS: 10 }, w: 'Cada ataque tira uma parte da vida máxima do monstro.' },
     'madreds-bloodrazor': { h: [0, 0, 0, .04, 1], w: 'Cada ataque tira 4% da vida máxima do monstro.' },
     'blade-of-the-ruined-king': { h: [0, 0, 0, .05, 1], w: 'Cada ataque tira uma fatia da vida atual do monstro.' },
     'flesheater': { m: .06, w: 'Vai quebrando a defesa do monstro a cada golpe.' },
@@ -82,14 +82,15 @@ const SENT_ITENS = (() => {
     'dead-mans-plate': { e: [44, 0, 1, 0, 1, 7], w: 'Andar entre os bandos carrega um golpe forte.' },
     'protoplasm-harness': { d: 200, w: 'Cura bastante quando a vida fica baixa.' },
     'duskblade-of-draktharr': { mc: .12, w: 'As habilidades batem mais forte em elite e chefe.' },
-    'riftmaker': { m: .07, w: 'O dano vai subindo enquanto a luta dura, e ainda cura.' },
+    'riftmaker': { m: .0525, w: 'O dano vai subindo enquanto a luta dura, e ainda cura.' },
     'runecarver': { e: [110, .12, 0, 0, 1.5, 3], w: 'Lança projéteis sozinho enquanto ele luta.' },
     'black-cleaver': { m: .07, w: 'Vai quebrando a armadura do monstro a cada golpe.' },
     'deaths-dance': { d: 150, w: 'Divide o dano recebido, então ele aguenta mais.' },
     'nashors-tooth': { h: [28, .15, 0, 0, 1], w: 'Cada ataque soma dano mágico que cresce com o poder de habilidade.' },
     'unending-despair': { e: [0, 0, 0, 0, 4, 4, 0, .03], d: 100, w: 'Fere os monstros em volta e cura com isso.' },
     'malady': { h: [17, .1, 0, 0, 1], m: .03, w: 'Cada ataque soma dano mágico e enfraquece a defesa do monstro.' },
-    'eclipse': { e: [0, 0, 0, .08, 1, 6], d: 80, mcSo: 1, w: 'Tira um pedaço da vida de elite e chefe e dá escudo.' },
+    'seryldas-grudge': { m: .05, w: 'Bate 10% mais em monstro com menos da metade da vida.' },
+    'eclipse': { e: [0, 0, 0, .12, 1, 6], rv: .625, fis: 1, d: 80, dl: 40, w: 'Tira um pedaço da vida de qualquer monstro e dá escudo.' },
     'ludens-echo': { e: [138, .05, 0, 0, 5, 12], w: 'As habilidades soltam 6 ecos que acertam o grupo todo.' },
     'sunfire-aegis': { e: [36, 0, 0, 0, 3, 1, 0, .025], w: 'Queima sem parar todos os monstros em volta.' },
     'hollow-radiance': { e: [21, 0, 0, 0, 3, 1, 0, .0125], w: 'Queima sem parar todos os monstros em volta.' },
@@ -105,7 +106,7 @@ const SENT_ITENS = (() => {
     'endless-hunger': { x: { AH: 12 }, w: 'O dano de ataque também acelera as habilidades.' },
     'force-of-entropy': { d: 40, w: 'Dá muita vida e habilidades mais rápidas.' },
     'galeforce': { e: [645, 0, .5, 0, 1, 30], w: 'Dispara 3 mísseis fortes no monstro mais ferido.' },
-    'runaans-hurricane': { h: [0, 0, .6, 0, 1.7], longe: 1, w: 'Cada ataque dispara mais 2 flechas em outros monstros.' },
+    'runaans-hurricane': { h: [0, 0, .4, 0, 1.7], longe: 1, w: 'Cada ataque dispara mais 2 flechas em outros monstros.' },
     'prowlers-claw': { mc: .1, e: [0, 0, 0, .15, 1, 25], mcSo: 1, w: 'Salta em elite e chefe com um golpe forte.' },
     'darksteel-talons': { h: [68, 0, 0, 0, 1], r: .5, w: 'Cada ataque soma dano que ignora a defesa.' },
     'everfrost': { e: [332, .85, 0, 0, 3, 30], w: 'Congela e fere o grupo num cone a cada 30 segundos.' },
@@ -139,7 +140,7 @@ const SENT_ITENS = (() => {
     'morellonomicon': { mh: .12, w: 'As habilidades deixam uma praga que continua ferindo.' },
     'edge-of-night': { d: 70, w: 'Bloqueia um golpe perigoso a cada 40 segundos.' },
     'banshees-veil': { d: 70, w: 'Dá muito poder de habilidade e bloqueia um golpe perigoso.' },
-    'wits-end': { h: [83, 0, 0, 0, 1], w: 'Cada ataque soma dano mágico, e ele ataca bem rápido.' },
+    'wits-end': { h: [110, 0, 0, 0, 1], w: 'Cada ataque soma dano mágico, e ele ataca bem rápido.' },
     'hellfire-hatchet': { q: [0, 0, .015, 2], w: 'As habilidades deixam os monstros queimando.' },
     'bloodletters-curse': { m: .08, w: 'Vai derretendo a resistência mágica do monstro.' },
     'malignance': { x: { AH: 3 }, e: [330, .15, 0, 0, 2, 45], w: 'Usa a ultimate mais vezes, e ela deixa uma área que fere.' },
@@ -152,8 +153,8 @@ const SENT_ITENS = (() => {
     'kraken-slayer': { h: [368, 0, 0, 0, 1, .33], r: .8, w: 'A cada 3 ataques soma um golpe extra bem forte.' },
     'locket-of-the-iron-solari': { d: 80, w: 'Dá escudo antes dos golpes perigosos.' },
     'innervating-locket': { x: { AP: 55 }, d: 80, w: 'Em luta longa, carrega e ganha muito poder de habilidade e um escudo.' },
-    'detonation-orb': { mh: .1, w: 'Guarda parte do dano e explode no alvo.' },
-    'perplexity': { m: .09, w: 'Fura armadura e resistência mágica ao mesmo tempo e bate mais em monstro com muita vida.' },
+    'detonation-orb': { mh: .05, w: 'Guarda parte do dano e explode no alvo.' },
+    'perplexity': { m: .06, w: 'Fura armadura e resistência mágica ao mesmo tempo e bate mais em monstro com muita vida.' },
     'hextech-gunblade': { e: [400, .3, 0, 0, 1, 60], w: 'Cura com todo dano causado.' },
     'evenshroud': { m: .04, w: 'Quem ele prende leva mais dano.' },
     'chemtech-putrifier': { m: .04, w: 'Depois de curar ou dar escudo, bate mais.' },
@@ -303,10 +304,10 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
       for (const [f, e, id] of fx) {
         const r = longe && f.r ? f.r : 1, chefe = f.mcSo ? (farm ? .12 : .6) : 1;
         if (f.h) { const [a, ap, ad, hp, t, raro] = f.h, v = (a / e + ap * s.AP + ad * AD * (ad ? mc : 1) + pv(hp, id, e)) * r * al(t) * toques * (raro || 1) * c[2]; ite += v; soma(v, !(ad > 0)); }
-        if (f.e) { const [a, ap, ad, hp, t, seg, minha, bonus] = f.e, v = (a / e + ap * s.AP + ad * AD + pv(hp, id, e) + (minha || 0) * (hpB + s.HP) + (bonus || 0) * s.HP) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, ap > 0 || !ad); }
+        if (f.e) { const [a, ap, ad, hp, t, seg, minha, bonus] = f.e, v = (a / e + ap * s.AP + ad * AD + pv(longe && f.rv ? hp * f.rv : hp, id, e) + (minha || 0) * (hpB + s.HP) + (bonus || 0) * s.HP) * r * al(t) / seg * chefe * c[2]; ite += v; soma(v, !f.fis && (ap > 0 || !ad)); }
         if (f.q) { const [a, ap, hp, t] = f.q, v = (a / e + ap * s.AP + pv(hp, id, e)) * al(t) * .7 * c[2]; ite += v; soma(v, true); }
         if (f.l) lam = Math.max(lam, f.l[0] / e + f.l[1] * s.AP + f.l[2] * adB + pv(f.l[3], id, e));
-        if (f.m) am *= 1 + f.m; if (f.mc) am *= 1 + f.mc * (farm ? .12 : .6); if (f.mh) amh += f.mh; if (f.mm) ammm += f.mm; if (f.d) vidaEf += f.d; if (f.ms) ms += f.ms;
+        if (f.m) am *= 1 + f.m; if (f.mc) am *= 1 + f.mc * (farm ? .12 : .6); if (f.mh) amh += f.mh; if (f.mm) ammm += f.mm; if (f.d) vidaEf += longe && f.dl ? f.dl : f.d; if (f.ms) ms += f.ms;
       }
       if (lam) { const v = lam * Math.min(usos * .8, .6, as) * c[2]; ite += v; soma(v, false); }
       // o bônus de dano de habilidade só aumenta a parte das habilidades, no tipo de dano delas
@@ -409,8 +410,10 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   const vigor = x => (FORCA[x.l] || 1) * (1 + REFINO[x.r || 0] / 100), bemMaisForte = (a, b) => vigor(a) / vigor(b) >= 1.2, /* letra e refino juntos: umas 2 letras de vantagem. Um D +10 vale mais que um A */ copiaPior = (sai, it) => !!sai && fam(sai.id) === fam(it.id) && vigor(it) < vigor(sai) - 1e-9 && !(sai.f && it.f && sai.f < it.f);
   // Peça central que está na mochila entra no lugar de item de fora da build, mesmo que a estimativa empate ou perca até 5%: os talentos dela pesam mais do que eu consigo calcular. Vale do nível 50 em diante e se ela não for bem mais fraca, contando letra e refino.
   const entraCore = (e, sai, it) => !!sai && e.nivel >= 50 && eCore(e.champ, e.p, it.id) && fam(sai.id) !== fam(it.id) && !daBuild(e, sai) && !bemMaisForte(sai, it);
+  // Desde 28/12 o refino alto de S, SS e SSS só aumenta o número do Poder, não a caçada. Em Farmar e Dano esse número não vota.
+  const inchado = x => !!x && (x.l === 'SSS' || x.l === 'SS' && x.r >= 8 || x.l === 'S' && x.r >= 9), lePoder = (e, sai, it) => e.dif && (e.modo === 'poder' || !inchado(sai) && !inchado(it)) ? e.dif(it, sai) : null;
   // O jogo mostra que o Poder cai e a estimativa sobe menos de 5%: não vale mexer.
-  const contraJogo = (e, sai, it, ganho) => { if (!e.dif || !sai || fam(sai.id) === fam(it.id)) return false; const r = e.dif(it, sai); return r !== null && r < 0 && emPct(ganho) < EMPATE; };
+  const contraJogo = (e, sai, it, ganho) => { if (!e.dif || !sai || fam(sai.id) === fam(it.id)) return false; const r = lePoder(e, sai, it); return r !== null && r < 0 && emPct(ganho) < EMPATE; };
   // Peças centrais de cada caminho: as que mais talentos da árvore citam em "Brilha com" (3 ou mais), e as que juntam força na caçada. Só saem por uma cópia melhor delas mesmas.
   const CORE = {ahri:['horizon-focus','guinsoos-rageblade','heartsteel spirit-visage'],'aurelion-sol':['cosmic-drive','black-hole-gauntlet','detonation-orb'],braum:['wits-end madreds-bloodrazor','heartsteel','everfrost'],darius:['','','liandrys-torment'],draven:['infinity-edge','liandrys-torment','youmuus-ghostblade'],ezreal:['blade-of-the-ruined-king','ludens-echo','iceborn-gauntlet fimbulwinter frozen-heart'],galio:['','heartsteel','terminus malady'],garen:['stormrazor','titanic-hydra',''],irelia:['blade-of-the-ruined-king wits-end guinsoos-rageblade','titanic-hydra iceborn-gauntlet','liandrys-torment'],katarina:['liandrys-torment','blade-of-the-ruined-king','goredrinker deaths-dance'],locke:['lich-bane','liandrys-torment','heartsteel spirit-visage'],lulu:['horizon-focus','heartsteel','nashors-tooth malady'],lux:['malignance horizon-focus','radiant-virtue','nashors-tooth blackfire-torch malady'],singed:['liandrys-torment blackfire-torch','unending-despair','nashors-tooth'],sion:['heartsteel overlords-bloodmail','','blade-of-the-ruined-king'],twitch:['infinity-edge','liandrys-torment shadowflame','blade-of-the-ruined-king madreds-bloodrazor'],yasuo:['infinity-edge','titanic-hydra','liandrys-torment'],yone:['infinity-edge','blade-of-the-ruined-king','nashors-tooth malady'],zeri:['statikk-shiv','dead-mans-plate heartsteel','statikk-shiv']};
   const eCore = (champ, p, id) => (CORE[champ] && CORE[champ][p] || '').split(' ').includes(fam(id));
@@ -419,7 +422,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   const EMPATE = 5, daBuild = (e, x) => !!x && (e.ch.p[e.p].s.includes(x.id) || e.ch.p[e.p].s.includes(fam(x.id)));
   function empata(e, sai, it, g) {
     if (!daBuild(e, sai) || sai.id === it.id) return false; if (eCore(e.champ, e.p, sai.id) && fam(sai.id) !== fam(it.id)) return true; if (daBuild(e, it)) return emPct(g) < EMPATE;
-    const real = e.dif && e.tot ? e.dif(it, sai) : null; if (real !== null) return real / e.tot < .01 || emPct(g) < EMPATE;
+    const real = e.tot ? lePoder(e, sai, it) : null; if (real !== null) return real / e.tot < .01 || emPct(g) < EMPATE;
     return !bemMaisForte(it, sai) || emPct(g) < 10;
   }
   function trocaPara(I, e, it, modo, zero) {

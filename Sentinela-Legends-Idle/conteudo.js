@@ -5,8 +5,8 @@
   if (window.__sentinela) return; window.__sentinela = true;
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, ouroTela: true, attrTela: false, contar: true, atributos: true };
-  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, copiada: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, oph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, gemas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, topo: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, our: null, conta: null };
-  const VERSAO = '3.0.1';
+  const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, copiada: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, oph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, gemas: {}, patch: '', ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, topo: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, our: null, conta: null };
+  const VERSAO = '3.0.2', PATCH = '28/12/2026b'; // PATCH: última atualização do jogo que mudou itens, Poder ou XP; o que foi lido antes dela não vale mais
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -512,7 +512,7 @@
     if (fez) await espera1(() => { lerMochila(); return moch && moch.inteira; }, 2500);
   }
   async function irPara(id) {
-    for (let i = 0; i < 9; i++) { lerMochila(); if (!moch) return false; if (moch.id === id) { if (!await espera1(() => Date.now() - titEm >= ASSENTA, 2000)) return false; await pausa(60); lerMochila(); return !!moch && moch.id === id; } const s = moch.d.querySelectorAll('.it-who-arrow'), t = tituloMoch(); if (s.length < 2) return false; s[1].click(); if (!await espera1(() => tituloMoch() !== t, 2000)) return false; await pausa(120); }
+    for (let i = 0; i < 16; i++) { lerMochila(); if (!moch) return false; if (moch.id === id) { if (!await espera1(() => Date.now() - titEm >= ASSENTA, 2000)) return false; await pausa(60); lerMochila(); if (!moch) return false; if (moch.id === id) return true; continue; /* a pessoa apertou a seta enquanto eu esperava */ } const s = moch.d.querySelectorAll('.it-who-arrow'), t = tituloMoch(); if (s.length < 2) return false; s[1].click(); if (!await espera1(() => tituloMoch() !== t, 2000) && i > 12) return false; await pausa(120); }
     return false;
   }
   // Desde 28/12 o jogo segue o mouse (aperta, move, solta) e olha o que está embaixo do ponto. Antes era o arrasto do navegador.
@@ -524,20 +524,24 @@
     const r = e.getBoundingClientRect(), l = []; for (const fy of [.5, .3, .7, .1, .9, .02, .98]) for (const fx of [.5, .3, .7, .1, .9, .98]) { const q = [r.left + r.width * fx, r.top + r.height * fy], s = document.elementFromPoint(q[0], q[1]); if (s && e.contains(s)) { if (e.matches('.it-slot') || !s.closest('.it-slot')) return q; l.push(q); } }
     return l[0] || null;
   }
-  async function arrastar(de, para) {
-    await espera1(() => !apertou, 4000); // a pessoa está com um item na mão: espera ela soltar
+  // A pessoa está com um item na mão: espera ela soltar. Se não soltar, desisto em vez de brigar pelo mouse.
+  const maoLivre = async () => { if (apertou && !await espera1(() => !apertou, 15000)) throw new Error('Você está segurando o mouse. Solte e tente de novo.'); };
+  // Aconteça o que acontecer, não deixo item meu preso na mão. Se a pessoa estiver com o mouse apertado, largar() espera ela soltar.
+  const arrastar = async (de, para) => { try { await levar(de, para); } finally { if (naMao()) { maoPresa = de; largar(); } } };
+  async function levar(de, para) {
+    const tit = tituloMoch(), mesmo = () => tituloMoch() === tit; /* a pessoa pode apertar as setas da mochila no meio: o espaço passa a ser de outro campeão */ await maoLivre(); if (!mesmo()) return;
     if (de.draggable) {
       const dt = new DataTransfer(), ev = (t, e) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
       ev('dragstart', de); await quadro(); await pausa(60); ev('dragenter', para); ev('dragover', para); ev('drop', para); if (de.isConnected) ev('dragend', de); maoPresa = de; await quadro(); largar(); return;
     }
     for (let i = 0; i < 3; i++) {
-      para.scrollIntoView({ block: 'nearest', inline: 'nearest' }); await quadro(); if (!de.isConnected || !para.isConnected) return;
+      para.scrollIntoView({ block: 'nearest', inline: 'nearest' }); await quadro(); await maoLivre(); if (!de.isConnected || !para.isConnected || !mesmo()) return;
       const m = de.getBoundingClientRect(), a = [m.left + m.width / 2, m.top + m.height / 2]; host.toggleAttribute('solta', true); let b = ponto(para); if (!b) { host.removeAttribute('solta'); await pausa(300); continue; }
       maoPresa = de; ponteiro(de, 'pointerdown', a); await pausa(40); for (let k = 1; k <= 3; k++) { ponteiro(de, 'pointermove', [a[0] + (b[0] - a[0]) * k / 3, a[1] + (b[1] - a[1]) * k / 3]); await pausa(30); }
-      await quadro(); const pegou = naMao() && de.isConnected && !apertou; host.toggleAttribute('solta', true); b = pegou && ponto(para);
+      await quadro(); const pegou = naMao() && de.isConnected && !apertou && mesmo(); host.toggleAttribute('solta', true); b = pegou && ponto(para);
       if (b) { ponteiro(de, 'pointermove', b); ponteiro(de, 'pointerup', b, true); if (de.isConnected) de.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: b[0], clientY: b[1] })); } // o navegador manda esse clique depois de soltar, e o jogo espera por ele
-      else if (de.isConnected) ponteiro(de, 'pointercancel', a, true); // não pegou: larga sem soltar em lugar nenhum
-      if (!apertou) host.removeAttribute('solta'); await quadro(); largar(); if (b) return; await espera1(() => !apertou, 4000); await pausa(200);
+      else ponteiro(de, 'pointercancel', a, true); // não pegou: larga sem soltar em lugar nenhum
+      if (!apertou) host.removeAttribute('solta'); await quadro(); largar(); if (b) return; await maoLivre(); await pausa(200);
     }
   }
   let maoPresa = null; const quadro = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), pausa(400)]);
@@ -545,7 +549,9 @@
   function largar() {
     if (!maoPresa || apertou || arrastando) return; if (!janelaMochila()) { maoPresa = null; return; } if (!naMao()) return;
     const b = maoPresa.isConnected ? maoPresa : [...janelaMochila().querySelectorAll('.it-groups .it-slot, .it-eq .it-slot')].find(cheio); if (!b) return;
-    if (b.draggable) b.dispatchEvent(new DragEvent('dragend', { bubbles: true })); else ponteiro(b, 'pointercancel', [0, 0], true);
+    if (b.draggable) { b.dispatchEvent(new DragEvent('dragend', { bubbles: true })); return; } ponteiro(maoPresa, 'pointercancel', [0, 0], true); if (naMao()) ponteiro(b, 'pointercancel', [0, 0], true);
+    // O espaço de onde o item saiu pode ter sumido da tela, e aí o cancelar não chega. Perder a captura do mouse chega, e também não solta o item em ninguém.
+    for (const s of [maoPresa, ...janelaMochila().querySelectorAll('.it-slot')]) { if (!naMao()) break; ponteiro(s, 'lostpointercapture', [0, 0], true); }
   }
   const conta = (l, x) => l.filter(y => y && chaveIt(y) === chaveIt(x)).length;
   async function trocar(p, depois) {
@@ -561,8 +567,13 @@
       const eB = M.bota(I, p.it.id), i = sai ? antes.findIndex(x => x && chaveIt(x) === chaveIt(sai)) : antes.findIndex((x, j) => !x && (j === 6) === eB); para = moch.veste[i];
     }
     if (depois && (!de || !para)) return { falta: 1 }; if (!de || !para) throw new Error(`Os itens de ${n} mudaram no meio do caminho. Abra a mochila e veja o plano novo.`);
-    const q0 = conta(antes, alvo); await arrastar(de, para);
-    if (!await espera1(() => { const d = usa(); return d.length === 7 && conta(d, alvo) === q0 + (p.it ? 1 : -1) && (!p.it || !sai || chaveIt(sai) === chaveIt(p.it) || conta(d, sai) === conta(antes, sai) - 1); }, 5000)) throw new Error(`O jogo não aceitou ${nomeIt(alvo)} em ${n}.`);
+    const q0 = conta(antes, alvo), tit = tituloMoch(), entrou = () => { const d = usa(); return d.length === 7 && conta(d, alvo) === q0 + (p.it ? 1 : -1) && (!p.it || !sai || chaveIt(sai) === chaveIt(p.it) || conta(d, sai) === conta(antes, sai) - 1); };
+    await arrastar(de, para); const saiu = () => tituloMoch() !== tit;
+    if (await espera1(() => entrou() || saiu() && 2, 5000) !== true) {
+      if (!saiu() || (p.vez || 0) >= 3) throw new Error(`O jogo não aceitou ${nomeIt(alvo)} em ${n}.`);
+      await pausa(500); largar(); if (!await irPara(p.champ)) throw new Error('A mochila mudou de campeão no meio da troca. Clique em Equipar de novo.'); // a pessoa mexeu nas setas: volta, confere e, se não entrou, tenta de novo
+      if (!await espera1(entrou, 1500)) return trocar({ ...p, vez: (p.vez || 0) + 1 }, depois);
+    }
     { const a = p.it && '|' + chaveIt(p.it), z = sai && p.champ + '|' + chaveIt(sai), ga = a && G.gemas[a], gz = z && G.gemas[z]; if (a) { delete G.gemas[a]; if (ga) G.gemas[p.champ + a] = ga; } if (z) { if (!p.it || p.champ + a !== z) delete G.gemas[z]; if (gz) G.gemas['|' + chaveIt(sai)] = gz; } if (ga || gz) salvar('gemas'); } // a gema vai junto com a peça
     await pausa(450); // o jogo reclama de pedidos rápidos demais
   }
@@ -619,7 +630,7 @@
         if (p1 !== null) pod.set(p.champ, [a ? a[0] : p0, p1]);
       }
       if (!p.it && p.sai && rotulo === 'Equipando') tirados.set(p.champ, p); else if (p.vazio) tirados.delete(p.champ); feitos.push(p); } } catch (e) { erro = e.message; }
-    for (const [q, i] of tirados) try { obra.parar = false; await trocar({ champ: q, it: i.sai, sai: null }); feitos.splice(feitos.indexOf(i), 1); } catch (e) { erro = erro || `Tirei ${nomeIt(i.sai)} de ${C[q].n} e não consegui pôr de volta. Está na mochila.`; }
+    for (const [q, i] of tirados) try { obra.parar = false; const v = await trocar({ champ: q, it: i.sai, sai: null }); if (v && (v.nivel || v.falta)) throw new Error('não voltou'); feitos.splice(feitos.indexOf(i), 1); } catch (e) { const d = feitos.slice(feitos.indexOf(i) + 1).find(x => x.it && chaveIt(x.it) === chaveIt(i.sai)); erro = erro || (d ? `${nomeIt(i.sai)} saiu de ${C[q].n} e já está com ${C[d.champ].n}. Falta uma peça em ${C[q].n}: clique em Equipar para terminar ou em Desfazer para voltar.` : `Tirei ${nomeIt(i.sai)} de ${C[q].n} e não consegui pôr de volta. Está na mochila.`); }
     if (focoIni && emFocoAgora() !== focoIni.id + nivelDe(focoIni.id)) try { await focar(focoIni.id); } catch (e) { /* o foco fica onde está */ }
     const parou = parei || obra.parar; obra = null; camadaTxt = ''; lerMochila(); const segue = fim(feitos, erro, parou, podTxt(pod), pulei.length); if (pulei.length && (!segue || /baixou o Poder/.test(pulei[0]))) toast(pulei.length === 1 ? 'Pulei um item' : `Pulei ${pulei.length} itens`, pulei[0]);
   }
@@ -657,7 +668,7 @@
     if (erro) toast(feitos.length ? `Parei em ${feitos.length} de ${tot}` : 'Não equipei', erro); else if (!feitos.length && !parou) toast('Nada para equipar', 'O que sobrou na mochila pede um nível que eles ainda não têm, ou baixaria o Poder.');
     else toast(parou ? 'Parado' : 'Pronto', `${plural(feitos.length, 'item equipado', 'itens equipados')}.${!parou && !pulou && quanto && !(pod && modo() === 'poder') ? ` Estimativa: ${quanto}.` : ''}${pod ? ` Poder: ${pod}.` : ''}${mudou ? ` A árvore mudou, então segui a nova: ${mudou}.` : ''} Se não gostar, use Desfazer na mochila.`);
   }
-  const voltar = () => { const l = desfazer; if (l) rodar(l, 'Desfazendo', (feitos, erro) => { desfazer = erro ? l.slice(feitos.length) : null; toast(erro ? 'Não desfiz tudo' : 'Desfeito', erro || 'Cada item voltou para onde estava.'); }); };
+  const voltar = () => { const l = desfazer; if (l) rodar(l, 'Desfazendo', (feitos, erro, parou, _, pulou) => { const resta = l.filter(p => !feitos.includes(p)), para = parou && resta.length; desfazer = (erro || para) && resta.length ? resta : null; toast(erro ? 'Não desfiz tudo' : para ? 'Parado' : resta.length ? 'Desfeito em parte' : 'Desfeito', erro || (para ? 'O que falta ainda está no botão Desfazer.' : resta.length ? `Voltei ${feitos.length} de ${l.length}.${pulou ? '' : ' O resto não estava mais no lugar.'}` : 'Cada item voltou para onde estava.')); }); };
   // A árvore decide a build. Quem eu ainda não vi entra no Ler o time.
   const tenteiArv = new Set(), nosArv = () => [...document.querySelectorAll('.li-tree-node')].filter(b => b.getClientRects().length), botaoArv = () => [...document.querySelectorAll('button[aria-label^="Árvore de talentos"]')].find(b => !b.closest('[role=dialog]') && b.getClientRects().length);
   const semArv = () => botaoArv() ? time.map(c => c.id).filter(id => !G.arv[id] && !tenteiArv.has(id)) : [];
@@ -1144,7 +1155,7 @@
   // O motor roda no segundo plano da extensão. Erro medido contra caçadas de verdade, em abates por hora; sem número = ninguém conferiu ainda.
   const MEDIDO = { twitch: 2, 'aurelion-sol': 8, sion: 1, locke: 3, irelia: 4, lulu: 7, lux: 12 };
   const motor = async (op, q) => { const r = await chrome.runtime.sendMessage({ t: 'motor', op, q }); if (!r || !r.ok) throw new Error(r && r.erro || 'sem resposta'); return r.r; };
-  const confere = id => MEDIDO[id] ? h('span', { cl: 'selo verde' }, `Conferido no jogo, erro de ${MEDIDO[id]}%`) : h('span', { cl: 'selo ouro' }, 'Estimativa, sem caçada real para conferir');
+  const confere = id => MEDIDO[id] ? h('span', { cl: 'selo verde', title: 'Comparado com caçadas reais antes dos ajustes de itens de 28/12. As contas dos itens que mudaram seguem a wiki.' }, `Conferido no jogo, erro de ${MEDIDO[id]}%`) : h('span', { cl: 'selo ouro' }, 'Estimativa, sem caçada real para conferir');
   const praMotor = l => l.map(x => [x.id, x.l, x.r || 0, x.f || 0, x.g || []]), porc = v => `${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v * 100))}%`;
   const campeoesTopo = (id, muda) => h('div', { cl: 'campeoes', st: { margin: '10px 0 14px' } }, Object.keys(C).sort((a, b) => C[a].n.localeCompare(C[b].n)).map(k => h('button', { type: 'button', 'aria-pressed': String(k === id), 'aria-label': C[k].n, title: C[k].n, disabled: !!ocupado, onclick: () => muda(k) }, retrato(k))));
   let ocupado = null, topoCamp = null, topoErro = '', simCamp = null, simR = null, simErro = '';
@@ -1544,9 +1555,10 @@
   }
   let t1, t2;
   chrome.runtime.onMessage.addListener(m => { if (m && m.t === 'abrir') abrir(true, TELAS[m.aba] ? m.aba : 'agora'); else if (m && m.t === 'alternar') abrir(!aberto); else if (m && m.t === 'toast') toast(String(m.titulo), String(m.texto), I[m.item] ? m.item : null, TELAS[m.ir] ? m.ir : null); });
-  chrome.storage.onChanged.addListener((mud, area) => { if (area !== 'local') return; for (const k in mud) if (k in G && mud[k].newValue !== undefined && mud[k].newValue !== null) { const e = ecos[k], pos = e ? e.indexOf(JSON.stringify(mud[k].newValue)) : -1; if (pos >= 0) { e.splice(0, pos + 1); continue; } if (k === 'ui' && edicao) continue; const n = mud[k].newValue; G[k] = k === 'ui' ? SENT_TELA.limpar(n) : k === 'chat' ? SENT_CHAT.limpar(n) : n; } });
+  chrome.storage.onChanged.addListener((mud, area) => { if (area !== 'local') return; for (const k in mud) if (k in G && mud[k].newValue !== undefined && (mud[k].newValue !== null || k === 'volta')) { const e = ecos[k], pos = e ? e.indexOf(JSON.stringify(mud[k].newValue)) : -1; if (pos >= 0) { e.splice(0, pos + 1); continue; } if (k === 'ui' && edicao) continue; const n = mud[k].newValue; G[k] = k === 'ui' ? SENT_TELA.limpar(n) : k === 'chat' ? SENT_CHAT.limpar(n) : n; } });
   chrome.storage.local.get(Object.keys(G)).then(g => {
     for (const k of ['arv', 'topo', 'copiada', 'hunt', 'real', 'xph', 'oph', 'lista', 'pos', 'bolsa', 'veste', 'faixas', 'gemas', 'gole', 'lota', 'poder', 'bau', 'sessao', 'nov', 'atr', 'hist', 'marco', 'volta', 'golpe', 'fixa', 'sono', 'junta', 'xpm', 'our', 'conta']) if (g[k]) G[k] = g[k]; if (g.base !== 241) { G.bolsa = null; G.faixas = {}; G.base = 241; if (g.bolsa || g.faixas) salvar('bolsa', 'faixas'); salvar('base'); } /* leituras antigas podiam ter o nível errado */
+    if (g.patch !== PATCH) { for (const k of ['poder', 'hunt', 'real', 'xph', 'oph', 'sessao', 'fixa', 'topo', 'atr']) { G[k] = {}; delete g[k]; } G.xpm = G.our = G.volta = null; G.patch = PATCH; salvar('patch', 'poder', 'hunt', 'real', 'xph', 'oph', 'sessao', 'fixa', 'topo', 'atr', 'xpm', 'our', 'volta'); }
     for (const id in G.sessao) for (const z in G.sessao[id]) if (G.sessao[id][z].xp < 100) { delete G.sessao[id][z]; salvar('sessao'); } // até a 2.6, "1,3 mi" era lido como 1
     G.drops = SENT_DROPS.limpar(g.drops, I); if (!Object.keys(g).length) { G.nov = VERSAO; salvar('nov'); } aplicar(g); soltarFixados();
     for (const id in G.xpm || {}) { const x = G.xpm[id]; if (x && Array.isArray(x.l) && x.l.length && Array.isArray(x.g) && Date.now() - x.em < 600e3) xpH[id] = x; } if (G.our && Array.isArray(G.our.l) && G.our.l.length) ouM = G.our; // F5 não recomeça a medida
