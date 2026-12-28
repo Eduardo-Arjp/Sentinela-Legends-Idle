@@ -6,7 +6,7 @@
   const S = SENT, D = SENT_DADOS, T = SENT_TEXTOS, M = SENT_ITENS, U = SENT_GUIA, C = D.champs, I = D.itens;
   const PADRAO = { som: true, avisoPontos: true, avisoCaca: true, avisoPocao: true, pocaoMin: 30, marcarArvore: true, marcarMochila: true, avisoDia: false, avisoWindows: true, modoMoch: 'farm', huntMeta: 'xp', festa: 'grande', festaEpico: false, festaMin: 'D', festaSom: false, faxina: true, cor: 'ouro', xpTela: true, ouroTela: true, attrTela: false, contar: true, atributos: true };
   const G = { cfg: { ...PADRAO }, fav: {}, arv: {}, copiada: {}, caminho: {}, modoDe: {}, hunt: {}, real: {}, xph: {}, oph: {}, lista: {}, pos: {}, notas: '', bolsa: null, veste: {}, faixas: {}, gemas: {}, ui: SENT_TELA.padrao(), chat: { ...SENT_CHAT.PADRAO }, gole: [], drops: [], lota: null, poder: {}, atr: {}, bau: null, sessao: {}, base: 0, nov: '', hist: {}, marco: null, volta: null, golpe: {}, fixa: {}, topo: {}, sono: { h: 8, red: 0 }, junta: null, xpm: null, our: null, conta: null };
-  const VERSAO = '3.0.0';
+  const VERSAO = '3.0.1';
   const PORNOME = Object.fromEntries(Object.keys(I).map(k => [S.simples(I[k].n), k]));
   let busca = '', aberto = false, aba = 'agora', foco = null, time = [], livres = 0, arvAberta = null, pocoes = null, ouro = null, lider = false;
   let champBuild = null, outroMoch = null, verTudo = false, buscaItem = '', filtroItem = 'l', filtroDrop = 'l', forja = { l: 'A', de: 0, para: 6, l2: 'B', r1: 6, r2: 7 }, bug = { t: '', p: '', e: '', a: '' }, vivo = true, chatSalva = 0;
@@ -515,16 +515,37 @@
     for (let i = 0; i < 9; i++) { lerMochila(); if (!moch) return false; if (moch.id === id) { if (!await espera1(() => Date.now() - titEm >= ASSENTA, 2000)) return false; await pausa(60); lerMochila(); return !!moch && moch.id === id; } const s = moch.d.querySelectorAll('.it-who-arrow'), t = tituloMoch(); if (s.length < 2) return false; s[1].click(); if (!await espera1(() => tituloMoch() !== t, 2000)) return false; await pausa(120); }
     return false;
   }
-  async function arrastar(de, para) {
-    const dt = new DataTransfer(), ev = (t, e) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
-    // O jogo só marca "item na mão" no quadro seguinte. Soltar antes disso deixava a marca presa e atrapalhava quem arrasta depois.
-    ev('dragstart', de); await quadro(); await pausa(60); ev('dragenter', para); ev('dragover', para); ev('drop', para); if (de.isConnected) ev('dragend', de); maoPresa = true; await quadro(); largar();
+  // Desde 28/12 o jogo segue o mouse (aperta, move, solta) e olha o que está embaixo do ponto. Antes era o arrasto do navegador.
+  const naMao = () => { const d = janelaMochila(); return !!d && !!d.querySelector('.it-slot.is-nofit,.it-slot.is-fit'); };
+  let mouseId = navigator.userAgent.includes('Firefox') ? 0 : 1; // o número muda de navegador para navegador: aprendo com o mouse da pessoa
+  const ponteiro = (e, t, [x, y], solto) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, composed: true, pointerId: mouseId, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: solto ? 0 : 1, clientX: x, clientY: y }));
+  // Um ponto do alvo que esteja mesmo à vista. No espaço da mochila, de preferência fora de outro item.
+  function ponto(e) {
+    const r = e.getBoundingClientRect(), l = []; for (const fy of [.5, .3, .7, .1, .9, .02, .98]) for (const fx of [.5, .3, .7, .1, .9, .98]) { const q = [r.left + r.width * fx, r.top + r.height * fy], s = document.elementFromPoint(q[0], q[1]); if (s && e.contains(s)) { if (e.matches('.it-slot') || !s.closest('.it-slot')) return q; l.push(q); } }
+    return l[0] || null;
   }
-  let maoPresa = false; const quadro = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), pausa(400)]);
+  async function arrastar(de, para) {
+    await espera1(() => !apertou, 4000); // a pessoa está com um item na mão: espera ela soltar
+    if (de.draggable) {
+      const dt = new DataTransfer(), ev = (t, e) => { const r = e.getBoundingClientRect(); e.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); };
+      ev('dragstart', de); await quadro(); await pausa(60); ev('dragenter', para); ev('dragover', para); ev('drop', para); if (de.isConnected) ev('dragend', de); maoPresa = de; await quadro(); largar(); return;
+    }
+    for (let i = 0; i < 3; i++) {
+      para.scrollIntoView({ block: 'nearest', inline: 'nearest' }); await quadro(); if (!de.isConnected || !para.isConnected) return;
+      const m = de.getBoundingClientRect(), a = [m.left + m.width / 2, m.top + m.height / 2]; host.toggleAttribute('solta', true); let b = ponto(para); if (!b) { host.removeAttribute('solta'); await pausa(300); continue; }
+      maoPresa = de; ponteiro(de, 'pointerdown', a); await pausa(40); for (let k = 1; k <= 3; k++) { ponteiro(de, 'pointermove', [a[0] + (b[0] - a[0]) * k / 3, a[1] + (b[1] - a[1]) * k / 3]); await pausa(30); }
+      await quadro(); const pegou = naMao() && de.isConnected && !apertou; host.toggleAttribute('solta', true); b = pegou && ponto(para);
+      if (b) { ponteiro(de, 'pointermove', b); ponteiro(de, 'pointerup', b, true); if (de.isConnected) de.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: 1, clientX: b[0], clientY: b[1] })); } // o navegador manda esse clique depois de soltar, e o jogo espera por ele
+      else if (de.isConnected) ponteiro(de, 'pointercancel', a, true); // não pegou: larga sem soltar em lugar nenhum
+      if (!apertou) host.removeAttribute('solta'); await quadro(); largar(); if (b) return; await espera1(() => !apertou, 4000); await pausa(200);
+    }
+  }
+  let maoPresa = null; const quadro = () => Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), pausa(400)]);
   // Avisa ao jogo que o arrasto acabou. Só depois de um arrasto meu, nunca durante um da pessoa.
   function largar() {
-    if (!maoPresa || apertou || arrastando) return; const d = janelaMochila(); if (!d) { maoPresa = false; return; } if (!d.querySelector('.it-slot.is-nofit,.it-slot.is-fit')) return;
-    const b = [...d.querySelectorAll('.it-groups .it-slot, .it-eq .it-slot')].find(cheio); if (b) b.dispatchEvent(new DragEvent('dragend', { bubbles: true }));
+    if (!maoPresa || apertou || arrastando) return; if (!janelaMochila()) { maoPresa = null; return; } if (!naMao()) return;
+    const b = maoPresa.isConnected ? maoPresa : [...janelaMochila().querySelectorAll('.it-groups .it-slot, .it-eq .it-slot')].find(cheio); if (!b) return;
+    if (b.draggable) b.dispatchEvent(new DragEvent('dragend', { bubbles: true })); else ponteiro(b, 'pointercancel', [0, 0], true);
   }
   const conta = (l, x) => l.filter(y => y && chaveIt(y) === chaveIt(x)).length;
   async function trocar(p, depois) {
@@ -693,12 +714,13 @@
     if (z ? dicaDe === z.b : !dicaDe) return; fecharDica(); if (!z) return;
     dicaDoItem(z.it, z.b); if (dica) { dicaDe = z.b; ladoDoJogo(z.b); for (const ms of [60, 200, 500]) setTimeout(() => ladoDoJogo(z.b), ms); }
   }
-  const soltou = () => { apertou = false; if (arrastando) mostrarCamada(true); else host.removeAttribute('solta'); };
-  document.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') olharMouse(e); }, { passive: true, capture: true });
-  document.addEventListener('pointerdown', e => { if (!e.isTrusted || e.composedPath().includes(host)) return; apertou = true; if (e.target instanceof Element && e.target.closest('.it-slot')) host.toggleAttribute('solta', true); if (dicaDe) fecharDica(); }, { passive: true, capture: true });
-  document.addEventListener('pointerup', e => { soltou(); if (e.pointerType === 'touch') olharMouse(e); }, { passive: true, capture: true });
-  document.addEventListener('pointercancel', () => { apertou = false; if (!arrastando) host.removeAttribute('solta'); }, { passive: true, capture: true });
-  document.addEventListener('dragstart', e => { if (e.isTrusted) { maoPresa = false; if (dicaDe) fecharDica(); mostrarCamada(false); } }, { passive: true, capture: true });
+  // Só volto a receber o mouse depois que o jogo viu onde o item caiu.
+  const soltou = () => { apertou = false; setTimeout(() => { if (apertou) return; if (arrastando) mostrarCamada(true); else host.removeAttribute('solta'); }, 0); };
+  document.addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse') mouseId = e.pointerId; if (e.pointerType !== 'touch') olharMouse(e); }, { passive: true, capture: true });
+  document.addEventListener('pointerdown', e => { if (!e.isTrusted || e.composedPath().includes(host)) return; apertou = true; maoPresa = null; if (e.target instanceof Element && e.target.closest('.it-slot')) host.toggleAttribute('solta', true); if (dicaDe) fecharDica(); }, { passive: true, capture: true });
+  document.addEventListener('pointerup', e => { if (!e.isTrusted) return; soltou(); if (e.pointerType === 'touch') olharMouse(e); }, { passive: true, capture: true });
+  document.addEventListener('pointercancel', e => { if (!e.isTrusted) return; apertou = false; if (!arrastando) host.removeAttribute('solta'); }, { passive: true, capture: true });
+  document.addEventListener('dragstart', e => { if (e.isTrusted) { maoPresa = null; if (dicaDe) fecharDica(); mostrarCamada(false); } }, { passive: true, capture: true });
   for (const ev of ['dragend', 'drop']) document.addEventListener(ev, e => { if (e.isTrusted) soltou(); }, { passive: true, capture: true });
   const ouvinte = (id, abre = a => abrirDica(id, a)) => ({ onpointerenter: e => { if (e.pointerType !== 'touch' && !dicaPresa) abre(e.currentTarget); }, onpointerleave: e => { if (e.pointerType !== 'touch' && !dicaPresa) fecharDica(); }, onclick: e => { const a = dicaPresa === id; dicaPresa = a ? false : id; if (a) fecharDica(); else abre(e.currentTarget); } });
   // Outra janela do jogo por cima da mochila: aí não desenho nada.
