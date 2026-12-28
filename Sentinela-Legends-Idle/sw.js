@@ -1,4 +1,5 @@
 // Mostra as notificações do sistema e abre o painel quando se clica no ícone.
+if (typeof importScripts === 'function') importScripts('dados.js', 'motor.js', 'decifra.js', 'oficina.js'); // no Firefox vêm pelo manifest
 const JOGO = 'https://legendsidle.lol/jogar';
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension'); // recusa opções que só existem no Chromium
 
@@ -25,6 +26,16 @@ chrome.runtime.onMessage.addListener((m, quem, responder) => {
   // No Firefox só lê o total: lá a extensão declara que não coleta nada.
   fetch(CONTA, { ...(FIREFOX ? {} : { method: 'POST', body: (m.sair ? 'tchau ' : 'oi ') + m.id }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
     .then(r => r.ok ? r.json() : null).then(j => responder({ agora: j && Number.isInteger(j.agora) && j.agora >= 0 ? j.agora : null })).catch(() => responder({ agora: null }));
+  return true;
+});
+
+// Motor de simulação: fica aqui, longe da página, para o jogo não engasgar.
+chrome.runtime.onMessage.addListener((m, quem, responder) => {
+  if (quem.id !== chrome.runtime.id || !m || m.t !== 'motor') return;
+  (async () => {
+    try { await SENT_MOTOR.liga(async () => (await fetch(chrome.runtime.getURL('motor.wasm'))).arrayBuffer()); responder({ ok: true, r: SENT_OFICINA.faz(m.op, m.q || {}) }); }
+    catch (e) { responder({ ok: false, erro: String(e && e.message || e) }); }
+  })();
   return true;
 });
 

@@ -200,6 +200,26 @@ var SENT = (function () {
     const doChefe = chefe ? g.filter(x => x >= meio * 20).reduce((x, y) => x + y, 0) : 0, v = sem !== null && b[0] - a[0] < 1800e3 ? Math.min(cru, sem + doChefe * 2) : cru;
     return { v, sem, ms: b[0] - a[0], falta: (h.tot - h.cur) / (sem || v) * 3600e3 };
   }
+  // Ouro por hora do time inteiro, medido pelo ouro que entra na conta. p: {k: quem caça e onde, v: ouro agora, ok: nenhuma janela aberta, esp: ouro por ms que o jogo estima, se souber}.
+  // Gasto, venda e prêmio não são caçada: o que muda com janela aberta, o que cai e o salto grande demais ficam de fora.
+  function anotarOuro(h, p, agora) {
+    if (!h || h.k !== p.k || agora - h.em > 600e3) return { ...p, em: agora, ac: 0, ms: 0, l: [[agora, 0, 0]] };
+    const dt = agora - h.em, g = p.v - h.v, ritmo = h.ms >= 60000 ? h.ac / h.ms : 0;
+    if (!p.ok || !h.ok || g < 0 || g > Math.min(p.esp ? 2 * Math.max(p.esp, ritmo) * (dt + 180e3) : Infinity, ritmo ? Math.max(30000, ritmo * (dt + 180e3)) : 60000 + dt)) return { ...h, v: p.v, ok: p.ok, em: agora };
+    const ac = h.ac + g, ms = h.ms + dt; let l = h.l;
+    if (agora - l[l.length - 1][0] >= 5000) { l = [...l, [agora, ac, ms]]; while (l.length > 2 && ms - l[1][2] >= JANELA_XP) l = l.slice(1); }
+    return { ...p, em: agora, ac, ms, l };
+  }
+  function ritmoOuro(h) {
+    const a = h && h.l[0], b = h && h.l[h.l.length - 1]; if (!a || b[2] - a[2] < 60000) return null;
+    return { v: (b[1] - a[1]) / (b[2] - a[2]) * 3600e3, ms: b[2] - a[2] };
+  }
+  // Cartão do campeão que o jogo abre com o mouse: nome, XP/h e Ouro/h desta caçada.
+  function lerDicaTime(t, champs) {
+    const l = String(t || '').split('\n').map(x => x.trim()).filter(Boolean), id = Object.keys(champs).find(k => l.slice(0, 3).some(x => simples(x) === simples(champs[k].n)));
+    const v = q => { const i = l.findIndex(x => simples(x) === q); return i >= 0 && l[i + 1] ? numero(l[i + 1]) || 0 : 0; };
+    return id ? { id, xp: v(simples('XP/h')), ouro: v(simples('Ouro/h')) } : null;
+  }
   // O que dá para comprar com os pontos que sobram no fim do plano. Cada opção é sozinha: não somam.
   function restantes(champ, plano, tem) {
     const b = { ...(tem || {}) }; for (const x of proximos(champ, plano, b)) b[x.id] = x.para;
@@ -228,6 +248,6 @@ var SENT = (function () {
     }
     return m;
   }
-  return { lugarDica, restantes, lerItem, anotarXp, ritmoXp, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  return { lugarDica, restantes, lerItem, anotarXp, ritmoXp, anotarOuro, ritmoOuro, lerDicaTime, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;

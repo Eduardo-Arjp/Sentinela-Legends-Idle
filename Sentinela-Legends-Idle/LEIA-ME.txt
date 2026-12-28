@@ -20,9 +20,15 @@ O QUE TEM
 - Lojista, aba Vender: $ marca o que dá para vender sem medo, e ? o que vale ver o
   preço antes. Lendário, trancado, refinado e letra A ou mais nunca são marcados.
 - Agora: o time inteiro, próximo talento, avisos, tarefas do dia e relógio.
-- Tierlists: os melhores campeões para farmar, do nível 1 ao 45 e do 45 ao máximo.
+- Tierlists: os melhores campeões para farmar, do nível 1 ao 45 e do 45 ao máximo, e
+  uma prévia estimada do PvP, que ainda não saiu.
+- Top 5: lê os perfis públicos do ranking (R) e mostra itens, letra, refino e atributos
+  dos 5 melhores, por campeão ou do servidor. A árvore é deduzida, e você pode segui-la.
+- Simulador: refaz a sua caçada e mostra quanto cada item vale e o que trocar.
+- Ouro por hora do time inteiro, na tela. Arraste para mover ou desligue em Ajustes.
 - Hunts: a melhor zona para cada campeão do time, para XP, ouro ou os lendários que
-  faltam na build. Usa as estimativas do mapa do jogo, com os itens e a árvore dele.
+  faltam na build. Usa as estimativas do mapa do jogo, com os itens e a árvore dele. Um
+  botão manda o time para a zona que rende mais.
 - Vou dormir: confere poções, mochila, zona e itens antes de você sair, e diz em que
   nível o time deve acordar. Na volta, conta o que aconteceu.
 - Redistribuir: veja outro caminho com os itens que você já tem, a ordem dos pontos e
@@ -54,7 +60,8 @@ O QUE TEM
   proíbem extensão que vigie o mercado.
 
 BOM SABER
-- Ela só mexe nos itens quando você aperta Equipar, Ler o time ou Desfazer. Com a
+- Ela só mexe no jogo quando você aperta um botão: Equipar, Ler o time, Desfazer, Mandar
+  o time ou Ler o Top 5. Com a
   mochila aberta, ela abre a janela Atributos (V) atrás. Não compra,
   não vende, não gasta pontos. Para fora só vai um número sorteado, trocado todo dia,
   que conta quantas Sentinelas estão abertas. Desligue em Ajustes, se quiser.

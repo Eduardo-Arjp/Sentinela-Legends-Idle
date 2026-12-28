@@ -2,17 +2,55 @@
   "manifest_version": 3,
   "name": "Sentinela · Legends Idle",
   "short_name": "Sentinela",
-  "version": "2.7.8",
+  "version": "3.0.0",
   "description": "Festeja seus lendários, mostra o melhor item para cada campeão, arruma a tela e o chat e guia as árvores.",
   "minimum_chrome_version": "111",
-  "permissions": ["notifications", "storage"],
-  "host_permissions": ["https://legendsidle.lol/*"],
-  "background": { "service_worker": "sw.js" },
-  "content_scripts": [{
-    "matches": ["https://legendsidle.lol/jogar*"],
-    "js": ["dados.js", "nucleo.js", "itens.js", "guia.js", "drops.js", "tela.js", "chat.js", "textos.js", "estilo.js", "conteudo.js"],
-    "run_at": "document_idle"
-  }],
-  "action": { "default_title": "Abrir a Sentinela", "default_icon": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png" } },
-  "icons": { "16": "icones/16.png", "32": "icones/32.png", "48": "icones/48.png", "128": "icones/128.png" }
+  "permissions": [
+    "notifications",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://legendsidle.lol/*"
+  ],
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://legendsidle.lol/jogar*"
+      ],
+      "js": [
+        "dados.js",
+        "nucleo.js",
+        "itens.js",
+        "guia.js",
+        "drops.js",
+        "topo.js",
+        "tela.js",
+        "chat.js",
+        "textos.js",
+        "estilo.js",
+        "conteudo.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Abrir a Sentinela",
+    "default_icon": {
+      "16": "icones/16.png",
+      "32": "icones/32.png",
+      "48": "icones/48.png"
+    }
+  },
+  "icons": {
+    "16": "icones/16.png",
+    "32": "icones/32.png",
+    "48": "icones/48.png",
+    "128": "icones/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }
