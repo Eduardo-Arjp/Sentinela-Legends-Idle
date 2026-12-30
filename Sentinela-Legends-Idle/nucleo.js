@@ -263,6 +263,8 @@ var SENT = (function () {
     }
     return m;
   }
-  return { teto, selo, lugarDica, restantes, lerItem, anotarXp, ritmoXp, anotarOuro, ritmoOuro, lerDicaTime, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
+  // A wiki cola o título no texto: "Morte e ImpostosExecuta um monstro". Separa os títulos do que eles dizem.
+  const textoItem = p => String(p || '').replace(/Interações(?:(?=Quando age)|(?=Com ))/g, 'Interações. ').replace(/(Quando age|Com outros itens|Com monstros)(?=[A-ZÀ-Ü])/g, '$1: ').replace(/([a-zà-ü)])(?=[A-ZÀ-Ü][a-zà-ü ])/g, '$1: ').trim();
+  return { textoItem, teto, selo, lugarDica, restantes, lerItem, anotarXp, ritmoXp, anotarOuro, ritmoOuro, lerDicaTime, PORTAO, CUSTO, LETRAS, FORCA, REFINO, ZONAS, simples, pontosNoNivel, nivelDosPontos, mapa, custoAte, gasto, pode, proximos, supor, pedeSet, escolher, lerNo, lerArvore, minutos, lerPino, hunts, lerCartao, zonaIdeal, proximaZona, parteXp, refinar, forca, ateHora, diaJogo, tempo, n0, curto, numero, limpaCfg };
 })();
 if (typeof module !== 'undefined') module.exports = SENT;

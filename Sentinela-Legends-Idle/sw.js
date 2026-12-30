@@ -1,5 +1,5 @@
 // Mostra as notificações do sistema e abre o painel quando se clica no ícone.
-if (typeof importScripts === 'function') importScripts('dados.js', 'motor.js', 'decifra.js', 'oficina.js'); // no Firefox vêm pelo manifest
+if (typeof importScripts === 'function') importScripts('dados.js', 'itens.js', 'motor.js', 'decifra.js', 'oficina.js'); // no Firefox vêm pelo manifest
 const JOGO = 'https://legendsidle.lol/jogar';
 const FIREFOX = chrome.runtime.getURL('').startsWith('moz-extension'); // recusa opções que só existem no Chromium
 
@@ -27,6 +27,12 @@ chrome.runtime.onMessage.addListener((m, quem, responder) => {
   fetch(CONTA, { ...(FIREFOX ? {} : { method: 'POST', body: (m.sair ? 'tchau ' : 'oi ') + m.id }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
     .then(r => r.ok ? r.json() : null).then(j => responder({ agora: j && Number.isInteger(j.agora) && j.agora >= 0 ? j.agora : null })).catch(() => responder({ agora: null }));
   return true;
+});
+
+// Planos de itens do time. Um pedido novo do mesmo assunto torna o anterior inútil, mas cada um é curto.
+chrome.runtime.onMessage.addListener((m, quem, responder) => {
+  if (quem.id !== chrome.runtime.id || !m || m.t !== 'plano') return;
+  try { responder({ ok: true, r: SENT_ITENS.arrumarPedido(SENT_DADOS.itens, SENT_DADOS.champs, m.q) }); } catch (e) { responder({ ok: false, erro: String(e && e.message || e) }); }
 });
 
 // Motor de simulação: fica aqui, longe da página, para o jogo não engasgar.

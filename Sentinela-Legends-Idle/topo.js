@@ -23,8 +23,23 @@ var SENT_TOPO = (() => {
   }
   // No perfil o rótulo do item é só o nome: a letra e o refino estão desenhados em cima.
   const lerItemPerfil = b => { const f = /\/items\/([a-z0-9-]+)\.png/.exec((b.querySelector('img') || { getAttribute() {} }).getAttribute('src') || ''), l = b.querySelector('.it-ql'), r = b.querySelector('.it-ref'); return f && l ? { id: f[1], l: l.textContent.trim(), r: r ? Math.min(10, +r.textContent.replace(/\D/g, '') || 0) : 0 } : null; };
+  // Desde 29/12 o Perfil tem uma aba por campeão embaixo, os itens em volta do boneco e os atributos numa janela por cima.
+  const abas = w => [...w.querySelectorAll('.fi-faces [role="tab"]')].map(b => { const m = /^(.+), Nível ([\d.]+)$/.exec(b.getAttribute('aria-label') || ''); return m && { b, n: m[1], nivel: num(m[2]) }; }).filter(Boolean);
+  const fichaAberta = () => { const a = acha('.fi-all'); return a && a.closest('[role=dialog]'); };
+  async function fecharFicha() { const d = fichaAberta(), x = d && d.querySelector('.qw-x'); if (x) { x.click(); await espera(() => !fichaAberta(), 2000); } }
+  async function lerPerfilNovo(w, champNome) {
+    const a = abas(w).find(x => x.n === champNome); if (!a) return null; if (a.b.getAttribute('aria-selected') !== 'true') a.b.click();
+    const cab = () => texto(w.querySelector('.fi-cn') || w), pod = () => num((/([\d.]+)$/.exec(texto(w.querySelector('.fi-pow') || w)) || [])[1] || '0'), pecas = () => [...w.querySelectorAll('.fi-gear .it-slot, .fi-boot .it-slot')];
+    if (!await espera(() => cab().startsWith(champNome) && new RegExp('Nível ' + a.nivel + '(?!\\d)').test(cab().replace(/\./g, '')) && pecas().length, 6000)) return null;
+    let ant = '', vezes = 0; await espera(() => { const k = pod() + pecas().map(b => b.getAttribute('aria-label')).join(); vezes = k === ant ? vezes + 1 : 0; ant = k; return vezes >= 4; }, 2500); // o nome muda antes dos itens
+    const itens = []; for (const b of pecas()) { const it = lerItemPerfil(b); if (!it) continue; itens.push({ ...it, ...await dicaDe(b, b.getAttribute('aria-label') || '') }); if (itens.length === 7) break; }
+    const poder = pod(), mais = w.querySelector('.fi-more') || botao(w, /^Todos os atributos$/); if (!mais) return null; mais.click();
+    const f = await espera(() => { const d = fichaAberta(); return d && d.querySelectorAll('.fi-all .fi-li').length > 15 && d.innerText.includes(champNome) ? d : null; }, 4000); if (!f) { await fecharFicha(); return null; }
+    const at = lerAtributos([...f.querySelectorAll('.fi-all .fi-li')].map(e => e.innerText)); await fecharFicha(); if (Object.keys(at).length < 8) return null;
+    return { nivel: a.nivel, poder, itens, at };
+  }
   async function lerPerfil(champNome) {
-    const w = acha('.pf-win'); if (!w) return null; let card = null;
+    const w = acha('.pf-win'); if (!w) return null; if (w.querySelector('.fi-faces')) return lerPerfilNovo(w, champNome); let card = null;
     for (let v = 0; v < 6 && !card; v++) { card = [...w.querySelectorAll('.pf-card')].find(c => texto(c).replace(/ \d+$/, '') === champNome); if (!card) { const n = w.querySelector('.pf-next'); if (!n || n.disabled) return null; n.click(); await dorme(250); } }
     if (!card) return null; card.click(); const nivel = +(/(\d+)$/.exec(texto(card)) || [])[1] || 0;
     const cab = () => texto(w), certo = await espera(() => new RegExp(champNome + '.{0,60}Nível ' + nivel).test(cab().replace(texto(card), '')), 5000); if (!certo) return null;
@@ -40,6 +55,7 @@ var SENT_TOPO = (() => {
   // Sem campeão, fica na aba Conta, que é o ranking do servidor.
   let velha = null, cliquei = 0; // lista que o jogo não trocou da última vez, e quando pedi para abrir
   async function abrirSalao(champNome, ms = 20000) {
+    await fecharFicha();
     const t0 = Date.now(), qual = champNome || 'Conta'; let ult = 0, folga = 0, antes = null, igual = '', vezes = 0;
     const lista = w => texto(w.querySelector('.rk-hall') || w), clica = (b, f, w) => { if (b && Date.now() - ult > folga) { if (w) antes = lista(w); b.click(); ult = Date.now(); folga = f; } };
     if (velha && velha.qual === qual) { antes = velha.l; ult = t0; }
@@ -67,13 +83,14 @@ var SENT_TOPO = (() => {
   }
   // Todos os campeões do perfil, com o nível, do mais upado para o menos. Volta para a primeira página no fim.
   async function campeoesDoPerfil() {
-    const w = acha('.pf-win'), m = new Map(); if (!w) return [];
+    const w = acha('.pf-win'), m = new Map(); if (!w) return []; if (w.querySelector('.fi-faces')) return abas(w).map(({ n, nivel }) => ({ n, nivel })).sort((a, b) => b.nivel - a.nivel);
     const junta = () => { const n = m.size; for (const c of w.querySelectorAll('.pf-card')) { const x = /^(.+?) (\d+)$/.exec(texto(c)); if (x) m.set(x[1], +x[2]); } return m.size > n; }, passa = async s => { const b = w.querySelector(s); if (!b || b.disabled) return false; b.click(); await dorme(250); return true; };
     junta(); let v = 0; while (v < 8 && await passa('.pf-next')) { v++; if (!junta()) break; } for (; v > 0; v--) if (!await passa('.pf-prev')) break;
     return [...m].map(([n, nivel]) => ({ n, nivel })).sort((a, b) => b.nivel - a.nivel);
   }
   // Quem abriu fui eu, então eu fecho. Voltar do perfil reabre o ranking com atraso, por isso espera um pouco.
   async function fecharSalao() {
+    await fecharFicha();
     const t = Date.now(); let ult = cliquei, fechei = false; // se pedi para abrir agora há pouco, espero abrir para fechar
     while (Date.now() - t < 20000) {
       const pf = acha('.pf-win'), rk = acha('.rk-win'), b = rk ? rk.querySelector('.qw-x') : pf ? botao(pf, /^Voltar$/) || pf.querySelector('.qw-x') : null;
@@ -88,7 +105,7 @@ var SENT_TOPO = (() => {
     for (const [i, nome] of nomes.entries()) for (let v = 0; v < 2; v++) { // perfil que não carregou ganha mais uma chance
       if (parar()) break; anda(i, nomes.length, nome); if (i || v) w = await abrirSalao(champNome); if (!w) break;
       const b = [...w.querySelectorAll('.rk-go')].find(x => x.getAttribute('aria-label') === 'Perfil de ' + nome); if (!b) continue; const caixa = b.closest('.rk-row,.rk-step'), conta = champNome || !caixa ? 0 : Math.max(0, ...(texto(caixa).match(/\b\d{1,3}(?:\.\d{3})+\b/g) || []).map(num)); b.click();
-      if (!await espera(() => { const p = acha('.pf-win'); return p && texto(p).startsWith(nome) && p.querySelector('.pf-card') ? p : null; }, 8000)) continue;
+      if (!await espera(() => { const p = acha('.pf-win'); if (!p) return null; const id = p.querySelector('.fi-name'); return id ? (texto(id).endsWith(nome) && p.querySelector('.fi-faces [role="tab"]') ? p : null) : texto(p).startsWith(nome) && p.querySelector('.pf-card') ? p : null; }, 8000)) continue;
       const todos = champNome ? null : await campeoesDoPerfil(), qual = champNome || (todos[0] || {}).n; if (!qual) continue;
       const p = await lerPerfil(qual); if (p && p.itens.length) { l.push({ nome, pos: lugar.get(nome) || i + 1, ...p, ...(todos ? { champ: qual, conta, todos } : {}) }); break; }
     }

@@ -264,9 +264,9 @@ const SENT_ITENS = (() => {
   const vidaBase = n => n < 20 ? 600 + (n - 1) * 55 : 1645 + Math.min(300, (n - 20) * 1.3);
   // Avalia um conjunto de itens. Devolve as duas notas.
   // A mesma conta se repete milhares de vezes num plano: guarda o resultado para não travar o jogo.
-  const contas = new Map();
+  const contas = new Map(), chaves = new WeakMap(), chaveDe = x => { let k = chaves.get(x); if (k === undefined) chaves.set(x, k = '|' + x.id + x.l + (x.r || 0) + '.' + (x.f || 0) + (x.g ? JSON.stringify(x.g) : '') + (x.sem ? '!' + x.sem : '')); return k; };
   function avaliar(I, champ, ch, p, nivel, itens) {
-    let k = champ + p + '/' + nivel + '/' + (juntou || 0) + (ch.faixa ? 'f' : ''); for (const x of itens) k += '|' + x.id + x.l + (x.r || 0) + '.' + (x.f || 0) + (x.g ? JSON.stringify(x.g) : '') + (x.sem ? '!' + x.sem : '');
+    let k = champ + p + '/' + nivel + '/' + (juntou || 0) + (ch.faixa ? 'f' : ''); for (const x of itens) k += chaveDe(x);
     let v = contas.get(k); if (!v) { if (contas.size > 30000) contas.clear(); v = Object.freeze(avaliar0(I, champ, ch, p, nivel, itens)); contas.set(k, v); } return v;
   }
   function avaliar0(I, champ, ch, p, nivel, itens) {
@@ -549,6 +549,19 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
       const r = e.dif(x, o); if (r !== null && r <= 0) { saco.splice(k, 1, x); e.usa[i] = o; }
     }
   }
+  // Poder que o jogo mostrou para um campeão (p), com o conjunto j vestido: quanto muda pondo `it` no lugar de `sai`. null = ainda não vi.
+  const nomeP = x => x.id + '/' + x.l + '/' + x.r;
+  function difPoder(p, j, it, sai) {
+    if (!p || !it) return null; const d = p.d[nomeP(it)]; if (d && d[1] === (sai ? sai.id : '') && (sai || p.j === j)) return d[0];
+    const a = p.v[nomeP(it)], b = sai ? p.v[nomeP(sai)] : 0; return a === undefined || b === undefined ? null : a - b;
+  }
+  // O que o plano precisa saber do Poder lido. Já vi baixar o Poder: só volta se o jogo mostrar ganho nesta mesma troca.
+  const doPoder = (p, j) => p ? { tot: p.tot || 1500, mede: Object.keys(p.v).length >= 5, dif: (it, sai) => { const k = nomeP(it), d = p.d[k], v = difPoder(p, j, it, sai); return p.nao && p.nao[k] && !(v > 0 && d && d[0] === v && d[1] === (sai ? sai.id : '')) ? -1 : v; } } : {};
+  // O mesmo plano, a partir de dados simples: roda no segundo plano da extensão para não travar a página do jogo.
+  const religar = r => { for (const q of r.quem) { const livre = q.usa.slice(); for (const x of q.trocas) { const i = livre.findIndex(y => marca(y) === marca(x.it) && y.f === x.it.f); if (i >= 0) [x.it] = livre.splice(i, 1); } } return r; }; // a resposta chega copiada: a peça da troca volta a ser a mesma do conjunto
+  function arrumarPedido(I, C, q) {
+    juntar(q.junta); const g = q.g.map(({ pod, j, veta, ...x }) => ({ ...x, ch: C[x.champ], ...doPoder(pod, j), veta: veta ? new Set(veta) : undefined })); return arrumarTime(I, g, q.bolsa, q.modo, q.minimo, q.folga);
+  }
   function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true) {
     grupo = grupo.map(g => ({ ...g, ch: vista(g.ch, g.nivel) }));
     let { time, saco } = montar(I, grupo, bolsa, modo, minimo, folga, 'sim'), ruins = temRuim(I, time);
@@ -586,6 +599,6 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const nota = [0, 1, 2].map(p => { const r = perfil(I, champ, ch, p).o, t = Object.values(r).reduce((a, b) => a + b, 0) || 1; let s = 0; for (const k in o) s += Math.min(o[k] / n, r[k] / t); return s + .08 * new Set(l.map(x => x.id).filter(x => ch.p[p].s.includes(x))).size; }), or = [0, 1, 2].sort((a, b) => nota[b] - nota[a]);
     return nota[or[0]] >= .5 && nota[or[0]] - nota[or[1]] >= .4 ? or[0] : null;
   }
-  return { eCore, vista, provas, reprovadas, VIRA, VEM, fam, juntar, vidaBase, peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
+  return { religar, difPoder, doPoder, arrumarPedido, eCore, vista, provas, reprovadas, VIRA, VEM, fam, juntar, vidaBase, peloCorpo, diferenca, avaliarTroca, combina, refinos, serve, CLS, F, P, MODOS, bota, melhores, lembrar, arrumarTime, limpeza, espacos, motivo, combina, FAIXAS, FORCA, base, atributos, tipo, avaliar, escala, fimDaFaixa };
 })();
 if (typeof module !== 'undefined') module.exports = SENT_ITENS;
