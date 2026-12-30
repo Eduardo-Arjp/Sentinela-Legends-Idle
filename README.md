@@ -34,7 +34,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Top 5:** lê os perfis públicos do ranking e mostra itens, letra, refino e atributos dos 5 melhores, por campeão ou do servidor. A árvore é deduzida, e dá para segui-la na sua.
 - **Simulador:** refaz a sua caçada golpe a golpe e mostra quanto cada item vale e o que trocar.
 - **Ouro por hora:** soma o time inteiro, na tela.
-- **Hunts:** a melhor zona para cada campeão do time, para XP, ouro ou os lendários que faltam na build. Usa as estimativas do próprio jogo, lidas do mapa quando você o abre. Um botão manda o time para a zona que rende mais.
+- **Hunts:** a melhor zona para cada campeão do time, para XP, ouro ou os lendários que faltam na build. Usa as estimativas do próprio jogo, lidas do mapa quando você o abre. Quem muda de zona é você.
 - **Vou dormir:** confere poções, mochila, zona e itens antes de você sair, e diz em que nível o time deve acordar. Na volta, conta o que aconteceu.
 - **Redistribuir:** veja outro caminho com os itens que você já tem, a ordem dos pontos e o preço, antes de gastar ouro.
 - **Golpes para matar:** escreva o número do seu golpe e veja em que zona ele mata de uma vez.
@@ -46,7 +46,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 - **Atributos:** na mochila, embaixo do boneco, com o que muda ao passar o mouse num item ou trocar.
 - **O que falta:** o próximo passo de cada campeão, do mais importante para o menos.
 - **Baú:** abra uma vez, mesmo caçando, e ela diz se tem item melhor guardado.
-- **Equipar com um clique:** escolha **Farmar**, **Dano** ou **Poder** e aperte **Equipar time**. Em Farmar, ela simula a caçada com e sem cada troca antes de sugerir. Ela mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Cada campeão pode ter o próprio objetivo, ou ficar como está.
+- **Melhores itens:** escolha **Farmar**, **Dano** ou **Poder** e aperte **Ler o time**. Ela mostra o que trocar em cada campeão, por quê e quanto ganha. Em Farmar, ela simula a caçada com e sem cada troca antes de sugerir. Quem troca é você: verde entra, vermelho sai. Cada campeão pode ter o próprio objetivo, ou ficar como está.
 - **Interface:** mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
 - **Chat:** tamanho da letra, transparência, palavras em destaque e mensagens escondidas.
 - **Itens, Jornada, Forja e Dicas:** onde cada item cai, quanto tempo falta para cada faixa de item, custo do refino e um guia por fase.
@@ -56,7 +56,7 @@ Troque os arquivos da pasta, clique na setinha de recarregar da extensão e aper
 
 ## O que ela faz e não faz
 
-Ela lê a tela do jogo e muda o visual dela. **Ler o time** abre a mochila e a árvore de cada campeão só para ver. Só mexe no jogo quando você aperta um botão: **Equipar**, **Ler o time**, **Desfazer**, **Mandar o time** ou **Ler o top 5**, que abre o ranking e lê os perfis públicos. Com a mochila aberta, ela abre a janela Atributos (V) do jogo atrás, para ler os números, e fecha junto. No objetivo Poder, põe cada campeão em foco enquanto equipa. Não compra, não vende, não gasta pontos. As configurações ficam no seu navegador.
+Ela lê a tela do jogo e muda o visual dela. Ela não joga por você: não equipa, não muda ninguém de zona, não compra, não vende e não gasta pontos. Só clica no jogo para ler, e só quando você aperta um destes dois botões: **Ler o time**, que passa pela mochila e pela árvore de cada campeão, e **Ler o top 5**, que abre o ranking e lê os perfis públicos. As configurações ficam no seu navegador.
 
 **O que sai do seu navegador:** só um número sorteado, trocado todo dia, que serve para mostrar quantas Sentinelas estão abertas agora. Ele vai para um servidor da própria Sentinela na Cloudflare a cada 5 minutos e é apagado depois que você fecha o jogo. Não vai nada da sua conta, do time ou do jogo. Dá para desligar em **Ajustes**. No Firefox nada é enviado, ela só lê o total. Veja a [política de privacidade](PRIVACIDADE.md).
 

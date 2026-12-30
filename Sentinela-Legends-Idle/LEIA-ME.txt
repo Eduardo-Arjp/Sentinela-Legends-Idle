@@ -27,8 +27,8 @@ O QUE TEM
 - Simulador: refaz a sua caçada e mostra quanto cada item vale e o que trocar.
 - Ouro por hora do time inteiro, na tela. Arraste para mover ou desligue em Ajustes.
 - Hunts: a melhor zona para cada campeão do time, para XP, ouro ou os lendários que
-  faltam na build. Usa as estimativas do mapa do jogo, com os itens e a árvore dele. Um
-  botão manda o time para a zona que rende mais.
+  faltam na build. Usa as estimativas do mapa do jogo, com os itens e a árvore dele.
+  Quem muda de zona é você.
 - Vou dormir: confere poções, mochila, zona e itens antes de você sair, e diz em que
   nível o time deve acordar. Na volta, conta o que aconteceu.
 - Redistribuir: veja outro caminho com os itens que você já tem, a ordem dos pontos e
@@ -43,10 +43,10 @@ O QUE TEM
 - Atributos: na mochila, embaixo do boneco, com o que muda em cada troca.
 - O que falta: o próximo passo de cada campeão, do mais importante para o menos.
 - Baú: abra uma vez e ela diz se tem item melhor guardado.
-- Equipar: na mochila, escolha Farmar, Dano ou Poder e aperte "Equipar time". Ela
-  mostra as trocas antes, faz uma por uma, e dá para parar ou desfazer. Na primeira
-  vez, aperte "Ler e equipar", ou "Ler o time" para só ver. Na aba Mochila, cada campeão pode ter o próprio objetivo,
-  ou ficar como está.
+- Melhores itens: na mochila, escolha Farmar, Dano ou Poder e aperte "Ler o time". Ela
+  lê tudo e mostra o que trocar em cada campeão, por quê e quanto ganha. Quem troca é
+  você: verde entra, vermelho sai. Na aba Mochila, cada campeão pode ter o próprio
+  objetivo, ou ficar como está.
 - Interface: mova, aumente ou esconda o minimapa, o chat, os campeões e o menu.
   A Fonte e a caçada têm lugares próprios. Os campeões também sobem e descem
   pelas setas ↑ ↓.
@@ -60,10 +60,9 @@ O QUE TEM
   proíbem extensão que vigie o mercado.
 
 BOM SABER
-- Ela só mexe no jogo quando você aperta um botão: Equipar, Ler o time, Desfazer, Mandar
-  o time ou Ler o Top 5. Com a
-  mochila aberta, ela abre a janela Atributos (V) atrás. Não compra,
-  não vende, não gasta pontos. Para fora só vai um número sorteado, trocado todo dia,
+- Ela não joga por você: não equipa, não muda ninguém de zona, não compra, não vende e
+  não gasta pontos. Só clica no jogo para ler, quando você aperta Ler o time ou Ler o
+  Top 5. Para fora só vai um número sorteado, trocado todo dia,
   que conta quantas Sentinelas estão abertas. Desligue em Ajustes, se quiser.
 - As builds e os ganhos em % são estimativas de um simulador feito com os números da
   wiki. Confirme o XP por hora no Hunt Analyzer (H).

@@ -438,7 +438,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     if (modo !== 'poder' && e.veta && (e.veta.has(marca(it)) || e.veta.has('*') && e.usa.every(Boolean) && !e.usa.some(x => fam(x.id) === fam(it.id)))) return null; // o motor já simulou essa peça nele e viu que perde
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && fam(x.id) === fam(it.id)), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
     for (const i of ops) { const y = e.usa[i], real = modo === 'poder' && e.dif ? e.dif(it, y) : null; /* no objetivo Poder, com o número do jogo, só fica presa a peça que junta força na caçada */ if (copiaPior(y, it) || y && fam(y.id) !== fam(it.id) && (real !== null ? JUNTA.has(fam(y.id)) : eCore(e.champ, e.p, y.id, e.ch))) continue; const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean));
-      if (modo === 'poder' && real === null && e.mede && it.corpo && !e.era.includes(it)) continue; // está no corpo de outro: só entra na conta depois que ele soltar e eu ler o Poder dela aqui
+      if (modo === 'poder' && real === null && e.mede && !e.era.includes(it)) continue; // com o Poder já lido, só sugiro o que o jogo confirma. Estimativa misturada com leitura fazia a lista andar em círculo
       if (real === null && entraCore(e, y, it) && MODOS.every(k => emPct(v[k] - zero[k]) > -5)) { const g = 60 + v[modo] - zero[modo]; if (!m || g > m.g) m = { it, i, g }; continue; }
       if (real === null && piorTudo(v, e.ini) || contraJogo(e, y, it, v[modo] - zero[modo])) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
       const g = real !== null ? 100 * Math.log(1 + real / e.tot) + .002 * (v.rumo - zero.rumo) /* com o número do jogo, ser da build só desempata */ : v[modo] - zero[modo] + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if ((!m || g > m.g || !y && g >= m.g) && !(real === null && burla(I, e, i, it, modo))) m = { it, i, g, real }; }
@@ -551,22 +551,58 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
   }
   // Poder que o jogo mostrou para um campeão (p), com o conjunto j vestido: quanto muda pondo `it` no lugar de `sai`. null = ainda não vi.
   const nomeP = x => x.id + '/' + x.l + '/' + x.r;
+  const saiDe = (d, sai) => sai ? d[2] === nomeP(sai) : d[1] === ''; // +3 no lugar das Grevas C não é +3 no lugar das Grevas A
   function difPoder(p, j, it, sai) {
-    if (!p || !it) return null; const d = p.d[nomeP(it)]; if (d && d[1] === (sai ? sai.id : '') && (sai || p.j === j)) return d[0];
+    if (!p || !it) return null; const d = p.d[nomeP(it)]; if (d && saiDe(d, sai) && (sai || p.j === j)) return d[0];
     const a = p.v[nomeP(it)], b = sai ? p.v[nomeP(sai)] : 0; return a === undefined || b === undefined ? null : a - b;
   }
   // O que o plano precisa saber do Poder lido. Já vi baixar o Poder: só volta se o jogo mostrar ganho nesta mesma troca.
-  const doPoder = (p, j) => p ? { tot: p.tot || 1500, mede: Object.keys(p.v).length >= 5, dif: (it, sai) => { const k = nomeP(it), d = p.d[k], v = difPoder(p, j, it, sai); return p.nao && p.nao[k] && !(v > 0 && d && d[0] === v && d[1] === (sai ? sai.id : '')) ? -1 : v; } } : {};
+  const doPoder = (p, j) => p ? { tot: p.tot || 1500, mede: Object.keys(p.v).length >= 5, dif: (it, sai) => { const k = nomeP(it), d = p.d[k], v = difPoder(p, j, it, sai); return p.nao && p.nao[k] && !(v > 0 && d && d[0] === v && saiDe(d, sai)) ? -1 : v; } } : {};
   // O mesmo plano, a partir de dados simples: roda no segundo plano da extensão para não travar a página do jogo.
   const religar = r => { for (const q of r.quem) { const livre = q.usa.slice(); for (const x of q.trocas) { const i = livre.findIndex(y => marca(y) === marca(x.it) && y.f === x.it.f); if (i >= 0) [x.it] = livre.splice(i, 1); } } return r; }; // a resposta chega copiada: a peça da troca volta a ser a mesma do conjunto
   function arrumarPedido(I, C, q) {
-    juntar(q.junta); const g = q.g.map(({ pod, j, veta, ...x }) => ({ ...x, ch: C[x.champ], ...doPoder(pod, j), veta: veta ? new Set(veta) : undefined })); return arrumarTime(I, g, q.bolsa, q.modo, q.minimo, q.folga);
+    juntar(q.junta); const g = q.g.map(({ pod, j, veta, ...x }) => ({ ...x, ch: C[x.champ], ...doPoder(pod, j), veta: veta ? new Set(veta) : undefined })); const faz = (alvo, mesmas, firme) => arrumarTime(I, g, q.bolsa, q.modo, q.minimo, q.folga, alvo, mesmas, firme), usaDe = r => Object.fromEntries(r.quem.map(x => [x.champ, x.usa])), igual = (a, b) => Object.keys(a).every(k => a[k].map(marca).sort().join() === (b[k] || []).map(marca).sort().join());
+    let r = faz(q.alvo, q.mesmas, false); if (!r.passos.length || q.alvo && igual(q.alvo, usaDe(r))) return r;
+    // Lista nova: vejo já o que eu pediria depois de tudo trocado e mostro direto o conjunto final. Assim ninguém põe uma peça para tirar em seguida.
+    let fim = r, foi = false; for (let n = 0; n < 4; n++) { const u = usaDe(fim), x = arrumarTime(I, g.map(e => ({ ...e, usa: u[e.champ] })), fim.sobra, q.modo, q.minimo, q.folga); if (!x.passos.length) break; fim = x; foi = true; }
+    if (foi) { const x = faz(usaDe(fim), false, true); if (igual(usaDe(fim), usaDe(x))) r = x; } return r;
   }
-  function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true) {
+  // Quem troca à mão faz uma peça por vez, e a cada uma a conta roda de novo. Refazer tudo do zero no meio do caminho podia andar em círculo ou terminar pior.
+  // Então o plano que a pessoa já está seguindo só dá lugar a outro se o novo render mais.
+  const peloJogo = e => e.modo === 'poder' && !!e.dif; // as trocas dele vêm do número que o jogo mostra
+  function manterAlvo(I, time, saco, alvo, mesmas, firme) {
+    if (!alvo) return null; const nota = (e, u) => { if (peloJogo(e)) return u.reduce((s, x, i) => s + (x && x !== e.era[i] ? e.dif(x, e.era[i]) || 0 : 0), 0); const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); return v[e.modo] + v.rumo; };
+    const livres = [...time.flatMap(e => e.era.filter(Boolean)), ...saco.filter(x => !time.some(e => e.era.includes(x))), ...time.flatMap(e => e.usa.filter(x => x && !time.some(o => o.era.includes(x))))], pega = (l, x, nv) => { const c = y => marca(y) === marca(x) && serve(I, y, nv); let i = l.findIndex(y => c(y) && (y.f || 0) === (x.f || 0)); if (i < 0) i = l.findIndex(c); /* entre cópias iguais, a que ele tem nível para usar */ return i < 0 ? null : l.splice(i, 1)[0]; };
+    const falta = [], novos = time.map(e => { const a = (alvo[e.champ] || []).slice(), u = Array(7).fill(null); e.era.forEach((x, i) => { const j = x && livres.includes(x) ? a.findIndex(y => marca(y) === marca(x)) : -1; if (j >= 0) { a.splice(j, 1); u[i] = x; livres.splice(livres.indexOf(x), 1); } }); falta.push(a); return u; }); let mudou = false;
+    if (time.some(e => !alvo[e.champ])) return null;
+    for (let n = 0; n < time.length; n++) for (const x of falta[n]) {
+      const e = time[n], it = pega(livres, x, e.nivel), u = novos[n], b = bota(I, x.id); if (!it || e.veta && (e.veta.has(marca(it)) || e.veta.has('*'))) return null; mudou = true;
+      let i = e.era.findIndex((y, j) => y && !u[j] && fam(y.id) === fam(it.id)); if (i < 0) i = b ? 6 : [0, 1, 2, 3, 4, 5].find(j => !u[j] && !e.era[j]) ?? [0, 1, 2, 3, 4, 5].find(j => !u[j]); if (i === undefined || u[i]) return null; u[i] = it;
+    }
+    if (!mudou && !mesmas || novos.some((u, n) => u.filter(Boolean).length < time[n].era.filter(Boolean).length)) return null;
+    let a = 0, b = 0; if (time.some((e, n) => peloJogo(e) && novos[n].some((x, i) => { const v = x && x !== e.era[i] ? e.dif(x, e.era[i]) : 1; return v === null || v <= 0; }))) return null; /* o jogo mostra que este passo não sobe mais */ time.forEach((e, n) => { a += nota(e, novos[n]); b += nota(e, e.usa); }); if (!firme && !(mudou && mesmas) && b > a + (mudou ? .5 : 1e-6)) return null; // plano terminado e nada novo na mochila: só muda se render mais
+    time.forEach((e, n) => { e.usa = novos[n]; }); return livres;
+  }
+  function arrumarTime(I, grupo, bolsa, modo, minimo = 1, folga = true, alvo = null, mesmas = false, firme = false) {
     grupo = grupo.map(g => ({ ...g, ch: vista(g.ch, g.nivel) }));
     let { time, saco } = montar(I, grupo, bolsa, modo, minimo, folga, 'sim'), ruins = temRuim(I, time);
     for (const so of ['bolsa', 'sozinho']) { if (!ruins) break; const b = montar(I, grupo, bolsa, modo, minimo, folga, so), n = temRuim(I, b.time); if (n < ruins) { ({ time, saco } = b); ruins = n; } } // dividir peças entre campeões às vezes prejudica um deles: aí cada um só pega da mochila
-    const { passos } = ordenar(time, folga), naBolsa = new Set(saco);
+    // Montar uma vez só para no primeiro bom arranjo. Procuro de novo a partir dele, e com só parte do time trocada, enquanto render mais: a lista já sai com o conjunto final.
+    // Enquanto a pessoa segue um plano com as mesmas peças, não preciso procurar outra vez.
+    const seguro = alvo && mesmas && !grupo.some(g => g.veta && g.veta.size && (g.veta.has('*') || (alvo[g.champ] || []).some(x => g.veta.has(marca(x)))));
+    if (!seguro && !time.every(peloJogo)) {
+      const usado = e => e.usa.filter(Boolean).map(marca).sort().join(), preso = time.map(e => peloJogo(e) ? usado(e) : null), igual = t => t.every((e, i) => preso[i] === null || usado(e) === preso[i]); /* quem segue o número do jogo não muda por causa dos outros */
+      const soma = t => t.reduce((s, e, i) => { if (preso[i] !== null) return s; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)); return s + v[e.modo] + v.rumo; }, 0), todas = [...grupo.flatMap(g => g.usa), ...bolsa].map(marca);
+      const segue = usas => { const l = todas.slice(); for (const x of usas.flat()) { const i = l.indexOf(marca(x)); if (i < 0) return null; l.splice(i, 1); } const m = new Map(); for (const k of l) m.set(k, (m.get(k) || 0) + 1); const sobra = [...grupo.flatMap(g => g.usa), ...bolsa].filter(x => { const n = m.get(marca(x)); if (!n) return false; m.set(marca(x), n - 1); return true; }); return montar(I, grupo.map((g, i) => ({ ...g, usa: usas[i] })), sobra, modo, minimo, folga, 'sim'); };
+      const era = grupo.map(g => g.usa), usaDe = t => t.map((e, i) => preso[i] === null ? e.usa.filter(Boolean) : era[i]), val = (e, u) => avaliar(I, e.champ, e.ch, e.p, e.nivel, u)[e.modo], piso = time.map((e, i) => Math.min(val(e, era[i]), val(e, e.usa.filter(Boolean)))), cai = t => t.some((e, i) => preso[i] === null && val(e, e.usa.filter(Boolean)) < piso[i] - 1e-9); /* ninguém paga pela melhora do outro */ let vez = usaDe(time), melhor = soma(time), foi = false;
+      for (let n = 0; n < 5; n++) {
+        let achou = false; const comeco = [vez, ...(time.length > 1 ? time.flatMap((_, k) => k ? [vez.map((u, i) => i < k ? u : era[i])] : []) : []), ...(time.length > 2 ? vez.map((u, k) => vez.map((v, i) => i === k ? v : era[i])).slice(1) : [])], base = vez;
+        for (const c of comeco) { if (c !== base && n && !achou && c.every((u, i) => u === era[i])) continue; const m = segue(c); if (!m) continue; const s = soma(m.time); if (s > melhor + .5 && !cai(m.time) && igual(m.time)) { melhor = s; vez = usaDe(m.time); foi = achou = true; } }
+        if (!achou) break;
+      }
+      if (foi) { const l = manterAlvo(I, time, saco, Object.fromEntries(time.map((e, i) => [e.champ, preso[i] === null ? vez[i] : e.usa.filter(Boolean)])), false, true); if (l) { saco = l; const u0 = time.map(e => e.usa.slice()), s0 = l.slice(); desfazerRuins(I, time, saco); if (cai(time) || !igual(time)) { time.forEach((e, i) => { e.usa = u0[i]; }); saco = s0; } } }
+    }
+    saco = manterAlvo(I, time, saco, alvo, mesmas, firme) || saco; const { passos } = ordenar(time, folga), naBolsa = new Set(saco);
     const quem = time.map(e => {
       const a = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.era.filter(Boolean)), b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)), meus = passos.filter(x => x.champ === e.champ && x.it);
       for (const x of meus) { const sem = e.usa.slice(); sem[x.i] = x.sai; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, sem.filter(Boolean)); for (const k of MODOS) x[k] = Math.round(emPct(b[k] - v[k])); x.por = motivo(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean), x.it, e.modo, x.sai); }
