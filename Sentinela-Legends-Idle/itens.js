@@ -397,7 +397,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
       const min = x.min || (a.min && nivel && a.min > nivel ? 0 : a.min || 0); return min ? { ...r, min } : { ...r, min, ok: Math.min(a.ok || 9999, nivel || 9999) };
     });
   }
-  const PISO = { farm: 12, dano: 20, poder: 0 }; // não troca se o Poder cair mais que isto (em %): dano nenhum serve com o campeão morto
+  const PISO = { farm: 12, dano: 10, poder: 0 }; // não troca se o Poder cair mais que isto (em %): dano nenhum serve com o campeão morto
   // Ser da build conta, mas não vale perder mais que isto (em %) no objetivo escolhido. Em caminho de vida ou armadura a build manda:
   // o dano vem do conjunto inteiro, e item solto de dano parece melhor do que é.
   // Mas só vale perder se a troca dá mais daquilo que a build usa. Sem isso, o item tirava vida de quem vive dela e ainda piorava o dano.
@@ -435,13 +435,13 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     return !bemMaisForte(it, sai) || emPct(g) < 10;
   }
   function trocaPara(I, e, it, modo, zero) {
-    if (e.veta && (e.veta.has(marca(it)) || e.veta.has('*') && e.usa.every(Boolean) && !e.usa.some(x => fam(x.id) === fam(it.id)))) return null; // o motor já simulou essa peça nele e viu que perde
+    if (modo !== 'poder' && e.veta && (e.veta.has(marca(it)) || e.veta.has('*') && e.usa.every(Boolean) && !e.usa.some(x => fam(x.id) === fam(it.id)))) return null; // o motor já simulou essa peça nele e viu que perde
     const eB = bota(I, it.id), igual = e.usa.findIndex(x => x && fam(x.id) === fam(it.id)), faixa = eB ? [6] : [0, 1, 2, 3, 4, 5]; let ops = igual >= 0 ? [igual] : faixa.filter(i => !e.usa[i]).slice(0, 1); if (!ops.length) ops = faixa; let m = null;
-    for (const i of ops) { const y = e.usa[i]; if (copiaPior(y, it) || y && eCore(e.champ, e.p, y.id, e.ch) && fam(y.id) !== fam(it.id)) continue; const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean)), real = modo === 'poder' && e.dif ? e.dif(it, e.usa[i]) : null;
+    for (const i of ops) { const y = e.usa[i], real = modo === 'poder' && e.dif ? e.dif(it, y) : null; /* no objetivo Poder, com o número do jogo, só fica presa a peça que junta força na caçada */ if (copiaPior(y, it) || y && fam(y.id) !== fam(it.id) && (real !== null ? JUNTA.has(fam(y.id)) : eCore(e.champ, e.p, y.id, e.ch))) continue; const c = e.usa.slice(); c[i] = it; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, c.filter(Boolean));
       if (modo === 'poder' && real === null && e.mede && it.corpo && !e.era.includes(it)) continue; // está no corpo de outro: só entra na conta depois que ele soltar e eu ler o Poder dela aqui
-      if (entraCore(e, y, it) && MODOS.every(k => emPct(v[k] - zero[k]) > -5) && (real === null || real > 0)) { const g = 60 + v[modo] - zero[modo]; if (!m || g > m.g) m = { it, i, g }; continue; }
-      if (piorTudo(v, e.ini) || contraJogo(e, y, it, v[modo] - zero[modo])) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
-      const g = real !== null ? 100 * Math.log(1 + real / e.tot) + .02 * (v.rumo - zero.rumo) /* com o número do jogo, ser da build só desempata */ : v[modo] - zero[modo] + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if ((!m || g > m.g || !y && g >= m.g) && !(real === null && burla(I, e, i, it, modo))) m = { it, i, g, real }; }
+      if (real === null && entraCore(e, y, it) && MODOS.every(k => emPct(v[k] - zero[k]) > -5)) { const g = 60 + v[modo] - zero[modo]; if (!m || g > m.g) m = { it, i, g }; continue; }
+      if (real === null && piorTudo(v, e.ini) || contraJogo(e, y, it, v[modo] - zero[modo])) continue; if (real !== null && real <= 0) continue; // o próprio jogo diz que o Poder não sobe
+      const g = real !== null ? 100 * Math.log(1 + real / e.tot) + .002 * (v.rumo - zero.rumo) /* com o número do jogo, ser da build só desempata */ : v[modo] - zero[modo] + v.rumo - zero.rumo; if (real === null && (queda(zero.poder - v.poder) > PISO[modo] || empata(e, e.usa[i], it, g) || e.usa[i] && v[modo] < zero[modo] - perde(I, e.ch, e.p, e.nivel, [e.usa[i]], [it]))) continue; if ((!m || g > m.g || !y && g >= m.g) && !(real === null && burla(I, e, i, it, modo))) m = { it, i, g, real }; }
     return m;
   }
   // Coloca os itens lidos nos 7 espaços do boneco: 6 de item e o de botas.
@@ -453,9 +453,9 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     return l.length ? { trocas: l, listas: [era, q.usa, ...l.map(x => q.usa.map(y => y === x.it ? x.sai : y))] } : null;
   }
   // Com as notas do motor, devolve as marcas das peças que não pagam a troca.
-  function reprovadas(pr, notas) {
-    const ruim = pr.trocas.filter((x, i) => notas[1] < notas[2 + i] * 1.002); if (ruim.length) return ruim.map(x => marca(x.it));
-    if (notas[1] >= notas[0] * 1.005) return []; let p = 0; pr.trocas.forEach((x, i) => { if (notas[2 + i] > notas[2 + p]) p = i; }); return [marca(pr.trocas[p].it)];
+  function reprovadas(pr, notas, dano) { // em Dano a caçada pode render um pouco menos, mas não despencar
+    const ruim = pr.trocas.filter((x, i) => notas[1] < notas[2 + i] * (dano ? .97 : 1.002)); if (ruim.length) return ruim.map(x => marca(x.it));
+    if (notas[1] >= notas[0] * (dano ? .97 : 1.005)) return []; let p = 0; pr.trocas.forEach((x, i) => { if (notas[2 + i] > notas[2 + p]) p = i; }); return [marca(pr.trocas[p].it)];
   }
   // Põe as trocas numa ordem que dá para fazer. O que está no corpo de outro só vai depois que ele soltar.
   // Quando um espera pelo outro em roda, um deles tira a peça antes (precisa de um lugar livre na mochila).
@@ -493,9 +493,11 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     const l = usa.filter(x => I[x.id]), z = avaliar(I, champ, ch, p, nivel, l)[modo];
     return l.filter(x => I[x.id].c === 'l' && (x.r || 0) < ate && !(x.f && fimDaFaixa(x.f) < nivel)).map(x => { const r = x.r || 0, g = emPct(avaliar(I, champ, ch, p, nivel, l.map(y => y === x ? { ...x, r: r + 1 } : y))[modo] - z), o = custo(x.l, r); return { it: x, de: r, g, o, nota: g / o }; }).filter(x => x.g > 0).sort((a, b) => b.nota - a.nota);
   }
+  // O jogo mostra que o Poder sobe, e é isso que a pessoa pediu: a estimativa não desfaz.
+  const subiu = (e, sai, it) => e.modo === 'poder' && !!e.dif && !!it && e.dif(it, sai) > 0;
   // Quantas trocas do plano deixam o campeão pior em farm, dano e poder.
   function temRuim(I, time) {
-    let n = 0; for (const e of time) { const b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)); for (let i = 0; i < 7; i++) if (e.usa[i] !== e.era[i] && !(e.usa[i] && entraCore(e, e.era[i], e.usa[i]))) { const u = e.usa.slice(); u[i] = e.era[i]; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); if (MODOS.every(m => emPct(b[m] - v[m]) <= -.5)) n++; } }
+    let n = 0; for (const e of time) { const b = avaliar(I, e.champ, e.ch, e.p, e.nivel, e.usa.filter(Boolean)); for (let i = 0; i < 7; i++) if (e.usa[i] !== e.era[i] && !subiu(e, e.era[i], e.usa[i]) && !(e.usa[i] && entraCore(e, e.era[i], e.usa[i]))) { const u = e.usa.slice(); u[i] = e.era[i]; const v = avaliar(I, e.champ, e.ch, e.p, e.nivel, u.filter(Boolean)); if (MODOS.every(m => emPct(b[m] - v[m]) <= -.5)) n++; } }
     return n;
   }
   // so = 'sim': divide peças entre campeões. 'bolsa': cada um pega da mochila e do que os outros largam. 'sozinho': ninguém pega o que outro largou.
@@ -529,7 +531,7 @@ const visto = champ === 'sion' && juntou || 0, junta = champ === 'sion' && vira 
     for (let volta = 0; volta < 20; volta++) {
       let fez = false;
       for (const e of time) for (let i = 0; i < 7 && !fez; i++) {
-        const o = e.era[i], x = e.usa[i]; if (!o || !x || o === x) continue; const ue = e.usa.slice(); ue[i] = o; if (rep(ue)) continue;
+        const o = e.era[i], x = e.usa[i]; if (!o || !x || o === x || subiu(e, o, x)) continue; const ue = e.usa.slice(); ue[i] = o; if (rep(ue)) continue;
         const agora = v(e, e.usa), antes = v(e, ue); if (!pior(agora, antes) || entraCore(e, o, x)) continue;
         const k = saco.indexOf(o); if (k >= 0) { saco.splice(k, 1, x); e.usa = ue; fez = true; continue; }
         for (const f of time) { const j = f === e ? -1 : f.usa.indexOf(o); if (j < 0) continue; const y = f.era[j], uf = f.usa.slice(), s = y ? saco.indexOf(y) : -1; if (y && s < 0 && y !== x) continue; uf[j] = y || null; if (rep(uf)) continue;

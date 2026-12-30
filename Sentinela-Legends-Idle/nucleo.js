@@ -123,7 +123,7 @@ var SENT = (function () {
     return tem ? s : null;
   }
   function lerPino(rotulo) {
-    const t = String(rotulo || ''), z = ZONAS.filter(z => simples(t).startsWith(simples(z.n) + ' ')).sort((a, b) => b.n.length - a.n.length)[0]; if (!z) return null;
+    const t = String(rotulo || '').replace(/\s+/g, ' ') /* o jogo usa espaço fixo entre o número e o mi */, z = ZONAS.filter(z => simples(t).startsWith(simples(z.n) + ' ')).sort((a, b) => b.n.length - a.n.length)[0]; if (!z) return null;
     const v = r => { const m = r.exec(t); return m ? numero(m[1]) : null; }, a = /abre no nível (\d+)/.exec(t);
     return { z: z.n, abre: a ? +a[1] : 0, xp: v(/([\d.,]+(?: (?:mil|mi|bi))?) XP\/h/), ouro: v(/([\d.,]+(?: (?:mil|mi|bi))?) ouro\/h/), morre: /costuma morrer|mortal/i.test(t) };
   }
@@ -148,7 +148,7 @@ var SENT = (function () {
   }
   const zonaIdeal = n => ZONAS.filter(z => z.de <= n).pop();
   const proximaZona = n => ZONAS.find(z => z.de > n) || null;
-  const parteXp = (n, z) => n <= z.ate ? 100 : Math.max(10, 100 - 2 * (n - z.ate));
+  const parteXp = (n, z) => n <= z.ate ? 100 : Math.max(10, 100 - 5 * (n - z.ate));
 
   // ---------- refino ----------
   // Média de ouro e essências; da +7 em diante a falha volta 1 nível.
